@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { buildIllustration } from "../lib/engine";
 import { FinancingInput } from "../lib/types";
 import { pct, signColor, usd } from "../lib/format";
+import { useLang } from "../lib/i18n";
 
 const TERMS = [5, 10, 15, 20];
 
@@ -43,6 +44,7 @@ function Row({ label, a, b, better }: { label: string; a: string; b: string; bet
 }
 
 export default function ComparisonView({ base }: { base: FinancingInput }) {
+  const { t } = useLang();
   const [termA, setTermA] = useState(10);
   const [termB, setTermB] = useState(15);
 
@@ -58,34 +60,34 @@ export default function ComparisonView({ base }: { base: FinancingInput }) {
 
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <div className="mb-4 flex flex-wrap items-center gap-6">
-        <h3 className="font-semibold text-slate-800">Loan-Term Comparison</h3>
-        <Picker label="Scenario A" value={termA} onChange={setTermA} />
-        <Picker label="Scenario B" value={termB} onChange={setTermB} />
-        <span className="text-xs text-slate-400">evaluated at exit Year {A.exit_year}</span>
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <h3 className="font-semibold text-slate-800">{t("cmp_title")}</h3>
+        <Picker label={t("scenario_a")} value={termA} onChange={setTermA} />
+        <Picker label={t("scenario_b")} value={termB} onChange={setTermB} />
+        <span className="text-xs text-slate-400">{t("evaluated_exit", { n: A.exit_year })}</span>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-slate-400">
-              <th className="px-3 py-2 font-medium">Metric</th>
-              <th className="px-3 py-2 font-medium">A · {termA}y loan</th>
-              <th className="px-3 py-2 font-medium">B · {termB}y loan</th>
+              <th className="px-3 py-2 font-medium">{t("th_metric")}</th>
+              <th className="px-3 py-2 font-medium">{t("col_a_loan", { t: termA })}</th>
+              <th className="px-3 py-2 font-medium">{t("col_b_loan", { t: termB })}</th>
             </tr>
           </thead>
           <tbody>
-            <Row label="Loan Amount" a={usd(A.loan_usd)} b={usd(B.loan_usd)} />
-            <Row label="Total Interest" a={usd(A.total_interest_usd)} b={usd(B.total_interest_usd)} />
-            <Row label="Monthly Installment" a={usd(A.monthly_installment_usd)} b={usd(B.monthly_installment_usd)} />
-            <Row label="Policy Value @ Exit" a={usd(A.policy_value_usd)} b={usd(B.policy_value_usd)} />
-            <Row label="Net Profit" a={usd(A.net_profit_usd)} b={usd(B.net_profit_usd)} better={profitBetter} />
-            <Row label="Client IRR" a={pct(A.client_irr_pct)} b={pct(B.client_irr_pct)} better={irrBetter} />
-            <Row label="ROI (growth on capital)" a={pct(A.client_roi_pct)} b={pct(B.client_roi_pct)} />
+            <Row label={t("row_loan_amount")} a={usd(A.loan_usd)} b={usd(B.loan_usd)} />
+            <Row label={t("total_interest")} a={usd(A.total_interest_usd)} b={usd(B.total_interest_usd)} />
+            <Row label={t("monthly_installment")} a={usd(A.monthly_installment_usd)} b={usd(B.monthly_installment_usd)} />
+            <Row label={t("policy_value_exit")} a={usd(A.policy_value_usd)} b={usd(B.policy_value_usd)} />
+            <Row label={t("net_profit")} a={usd(A.net_profit_usd)} b={usd(B.net_profit_usd)} better={profitBetter} />
+            <Row label={t("th_client_irr")} a={pct(A.client_irr_pct)} b={pct(B.client_irr_pct)} better={irrBetter} />
+            <Row label={t("row_roi_growth")} a={pct(A.client_roi_pct)} b={pct(B.client_roi_pct)} />
             <Row
-              label="Break-even Year"
-              a={A.break_even_year ? `Year ${A.break_even_year}` : "Never"}
-              b={B.break_even_year ? `Year ${B.break_even_year}` : "Never"}
+              label={t("breakeven_year")}
+              a={A.break_even_year ? t("year_n", { n: A.break_even_year }) : t("never")}
+              b={B.break_even_year ? t("year_n", { n: B.break_even_year }) : t("never")}
             />
           </tbody>
         </table>
@@ -93,13 +95,14 @@ export default function ComparisonView({ base }: { base: FinancingInput }) {
 
       <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
         {irrBetter === null ? (
-          <span className="text-slate-600">Both terms produce the same client IRR.</span>
+          <span className="text-slate-600">{t("cmp_same_irr")}</span>
         ) : (
           <span className={signColor(1)}>
-            ✓ Scenario {irrBetter === "a" ? `A (${termA}y loan)` : `B (${termB}y loan)`} gives the
-            higher client IRR:{" "}
-            <strong>{pct(Math.max(A.client_irr_pct ?? -99, B.client_irr_pct ?? -99))}</strong>{" "}
-            vs {pct(Math.min(A.client_irr_pct ?? -99, B.client_irr_pct ?? -99))}.
+            {t("cmp_better", {
+              s: irrBetter === "a" ? t("scenario_label_a", { t: termA }) : t("scenario_label_b", { t: termB }),
+              hi: pct(Math.max(A.client_irr_pct ?? -99, B.client_irr_pct ?? -99)),
+              lo: pct(Math.min(A.client_irr_pct ?? -99, B.client_irr_pct ?? -99)),
+            })}
           </span>
         )}
       </div>

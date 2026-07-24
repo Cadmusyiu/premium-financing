@@ -122,29 +122,18 @@ export function buildIllustration(inp: FinancingInput): Illustration {
   const realYears = rows.filter((row) => row.year >= 1);
   const breakEven = realYears.find((row) => row.net_profit_usd >= 0)?.year ?? null;
 
+  // Warnings are emitted as translation keys (see lib/i18n.ts); the UI localizes them.
   const warnings: string[] = [];
-  if (downPayment <= 0) {
-    warnings.push(
-      "The loan covers the entire discounted premium — no client equity required. Verify the LTV / day-1 cash value with the lending manager."
-    );
-  }
-  if (realYears.every((row) => row.net_profit_usd < 0)) {
-    warnings.push("Client never reaches a positive net profit within the illustrated years.");
-  }
-  if (inp.loan_ltv_pct > 0.9) {
-    warnings.push("Loan LTV exceeds 90% of the day-1 cash value — verify with lending manager.");
-  }
-  if (inp.flat_rate_annual === 0) {
-    warnings.push("Loan flat rate is 0% — interest-free scenario.");
-  }
+  if (downPayment <= 0) warnings.push("warn_no_equity");
+  if (realYears.every((row) => row.net_profit_usd < 0)) warnings.push("warn_never_positive");
+  if (inp.loan_ltv_pct > 0.9) warnings.push("warn_high_ltv");
+  if (inp.flat_rate_annual === 0) warnings.push("warn_interest_free");
   if (
     r.insurance_irr_pct !== null &&
     r.client_irr_pct !== null &&
     r.client_irr_pct < r.insurance_irr_pct
   ) {
-    warnings.push(
-      "Leverage is dragging returns down — the loan cost exceeds the policy IRR at this exit year (negative carry)."
-    );
+    warnings.push("warn_negative_carry");
   }
 
   const summary: Summary = {

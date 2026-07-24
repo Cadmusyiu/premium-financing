@@ -2,18 +2,7 @@
 
 import { ExitYearRow } from "../lib/types";
 import { pct, signColor, usd } from "../lib/format";
-
-const headers = [
-  "Exit Yr",
-  "Policy Value",
-  "Ins. IRR",
-  "Loan Balance",
-  "Cum. Interest",
-  "Net Equity",
-  "Net Profit",
-  "Client IRR",
-  "ROI",
-];
+import { useLang } from "../lib/i18n";
 
 export default function ExitAnalysisTable({
   rows,
@@ -24,11 +13,23 @@ export default function ExitAnalysisTable({
   selectedYear: number;
   onSelect: (year: number) => void;
 }) {
+  const { t } = useLang();
+  const headers = [
+    t("th_exit_yr"),
+    t("th_policy_value"),
+    t("th_ins_irr"),
+    t("th_loan_balance"),
+    t("th_cum_interest"),
+    t("th_net_equity"),
+    t("th_net_profit"),
+    t("th_client_irr"),
+    t("th_roi"),
+  ];
   return (
     <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h3 className="font-semibold text-slate-800">Return by Exit Year</h3>
-        <span className="text-xs text-slate-400">click a row to set the exit year</span>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <h3 className="font-semibold text-slate-800">{t("return_by_exit")}</h3>
+        <span className="text-xs text-slate-400">{t("click_row_exit")}</span>
       </div>
       <div className="table-scroll max-h-[460px] overflow-auto">
         <table className="w-full border-collapse text-right text-sm">

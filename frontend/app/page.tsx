@@ -8,6 +8,7 @@ import ReturnCharts from "./components/CashFlowChart";
 import ComparisonView from "./components/ComparisonView";
 import { buildIllustration, LEGEND_POWER_SUPREME_TOTAL } from "./lib/engine";
 import { FinancingInput } from "./lib/types";
+import { LangProvider, useLang, Lang } from "./lib/i18n";
 
 const DEFAULT_INPUT: FinancingInput = {
   total_premium_usd: 1_000_000,
@@ -29,7 +30,28 @@ function useDebounced<T>(value: T, delay = 300): T {
   return debounced;
 }
 
-export default function Page() {
+function LangToggle() {
+  const { lang, setLang, t } = useLang();
+  const langs: Lang[] = ["en", "zh"];
+  return (
+    <div className="flex rounded-lg bg-navy-800 p-1">
+      {langs.map((l) => (
+        <button
+          key={l}
+          onClick={() => setLang(l)}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+            lang === l ? "bg-white text-navy-900" : "text-slate-300 hover:text-white"
+          }`}
+        >
+          {l === "en" ? t("lang_en") : t("lang_zh")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Dashboard() {
+  const { t } = useLang();
   const [input, setInput] = useState<FinancingInput>(DEFAULT_INPUT);
   const [tab, setTab] = useState<"single" | "compare">("single");
   const debounced = useDebounced(input, 300);
@@ -51,31 +73,32 @@ export default function Page() {
 
   return (
     <div className="min-h-screen">
-      <header className="bg-navy-900 px-6 py-4 shadow-md">
-        <div className="mx-auto flex max-w-[1500px] items-center justify-between">
+      <header className="bg-navy-900 px-4 py-4 shadow-md sm:px-6">
+        <div className="mx-auto flex max-w-[1500px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-white">Premium Financing Illustration</h1>
-            <p className="text-sm text-slate-300">
-              Legend Power Supreme · USD · leveraged accumulation return analysis
-            </p>
+            <h1 className="text-lg font-bold text-white sm:text-xl">{t("app_title")}</h1>
+            <p className="text-xs text-slate-300 sm:text-sm">{t("app_subtitle")}</p>
           </div>
-          <div className="flex rounded-lg bg-navy-800 p-1">
-            {(["single", "compare"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`rounded-md px-4 py-1.5 text-sm font-medium capitalize transition ${
-                  tab === t ? "bg-white text-navy-900" : "text-slate-300 hover:text-white"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg bg-navy-800 p-1">
+              {(["single", "compare"] as const).map((tb) => (
+                <button
+                  key={tb}
+                  onClick={() => setTab(tb)}
+                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+                    tab === tb ? "bg-white text-navy-900" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {tb === "single" ? t("tab_single") : t("tab_compare")}
+                </button>
+              ))}
+            </div>
+            <LangToggle />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1500px] px-6 py-6">
+      <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
           <aside>
             <InputForm value={input} onChange={onChange} />
@@ -84,8 +107,8 @@ export default function Page() {
           <section className="space-y-6">
             {tab === "single" ? (
               <>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-medium text-slate-600">Surrender / exit at end of year</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-medium text-slate-600">{t("exit_at")}</span>
                   <select
                     className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-navy-900"
                     value={illustration.summary.exit_year}
@@ -93,7 +116,7 @@ export default function Page() {
                   >
                     {Array.from({ length: realYears }, (_, i) => i + 1).map((y) => (
                       <option key={y} value={y}>
-                        Year {y}
+                        {t("year_n", { n: y })}
                       </option>
                     ))}
                   </select>
@@ -117,10 +140,17 @@ export default function Page() {
         </div>
       </main>
 
-      <footer className="px-6 py-4 text-center text-xs text-slate-400">
-        Flat-rate amortizing loan · surrender value per illustration · figures for illustration
-        only, not a lending offer or guaranteed return.
+      <footer className="px-4 py-4 text-center text-xs text-slate-400 sm:px-6">
+        {t("footer")}
       </footer>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <LangProvider>
+      <Dashboard />
+    </LangProvider>
   );
 }
