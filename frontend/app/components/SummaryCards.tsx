@@ -83,27 +83,23 @@ export default function SummaryCards({ s }: { s: Summary }) {
         />
       </div>
 
-      {/* Structure row */}
+      {/* Structure row — mirrors: notional − max loan − discount = net premium */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+        <Card label="Notional Premium" value={usd(s.total_premium_usd)} />
         <Card
-          label="Notional Premium"
-          value={usd(s.total_premium_usd)}
-          sub={s.premium_discount_pct > 0 ? `less ${pct(s.premium_discount_pct * 100)} discount` : undefined}
-        />
-        <Card
-          label="Net Premium Paid"
-          value={usd(s.net_premium_paid_usd)}
-          sub="after discount"
-        />
-        <Card
-          label="Down Payment"
-          value={usd(s.down_payment_usd)}
-          sub={`${pct(s.down_payment_pct * 100)} of notional`}
-        />
-        <Card
-          label="Loan Amount"
+          label="Max Loan"
           value={usd(s.loan_usd)}
           sub={`${pct(s.loan_ltv_pct * 100)} × ${usd(s.day1_cash_value_usd)} day-1 CV`}
+        />
+        <Card
+          label="Premium Discount"
+          value={usd(s.total_premium_usd * s.premium_discount_pct)}
+          sub={pct(s.premium_discount_pct * 100)}
+        />
+        <Card
+          label="Net Premium (client cash)"
+          value={usd(s.down_payment_usd)}
+          sub="notional − loan − discount"
         />
         <Card label="Total Interest" value={usd(s.total_interest_usd)} />
         <Card

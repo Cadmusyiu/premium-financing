@@ -81,7 +81,7 @@ export default function ComparisonView({ base }: { base: FinancingInput }) {
             <Row label="Policy Value @ Exit" a={usd(A.policy_value_usd)} b={usd(B.policy_value_usd)} />
             <Row label="Net Profit" a={usd(A.net_profit_usd)} b={usd(B.net_profit_usd)} better={profitBetter} />
             <Row label="Client IRR" a={pct(A.client_irr_pct)} b={pct(B.client_irr_pct)} better={irrBetter} />
-            <Row label="ROI (down payment)" a={pct(A.client_roi_pct)} b={pct(B.client_roi_pct)} />
+            <Row label="ROI (growth on capital)" a={pct(A.client_roi_pct)} b={pct(B.client_roi_pct)} />
             <Row
               label="Break-even Year"
               a={A.break_even_year ? `Year ${A.break_even_year}` : "Never"}
