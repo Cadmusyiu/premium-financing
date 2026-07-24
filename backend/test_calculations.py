@@ -67,11 +67,12 @@ def test_year_zero_baseline():
     ill = build_illustration(SAMPLE)
     r0 = ill.exit_analysis[0]
     assert r0.year == 0
-    assert r0.policy_value_usd == pytest.approx(1_000_000)
+    assert r0.policy_value_usd == pytest.approx(830_000)  # day-1 guaranteed cash value
     assert r0.loan_balance_usd == pytest.approx(747_000)
-    assert r0.net_equity_usd == pytest.approx(253_000)  # == down payment at inception
+    assert r0.net_equity_usd == pytest.approx(83_000)     # 830,000 − 747,000
     assert r0.cumulative_installments_usd == pytest.approx(0.0)
-    assert r0.net_profit_usd == pytest.approx(0.0)
+    # day-1 surrender (830k) is below the down payment paid, so an immediate exit loses
+    assert r0.net_profit_usd == pytest.approx(830_000 - 747_000 - 253_000)  # -170,000
     assert r0.insurance_irr_pct is None
     assert r0.client_irr_pct is None
 
@@ -85,9 +86,10 @@ def test_exit_year_20():
     assert r.cumulative_installments_usd == pytest.approx(1_008_450)
     assert r.surrender_proceeds_usd == pytest.approx(2_505_520)
     # net profit = proceeds - down payment - installments paid
+    assert r.total_invested_usd == pytest.approx(253_000 + 1_008_450)          # 1,261,450
     assert r.net_profit_usd == pytest.approx(2_505_520 - 253_000 - 1_008_450)  # 1,244,070
-    # leveraged ROI = total cash value / down payment (gross multiple)
-    assert r.client_roi_pct == pytest.approx((2_505_520 / 253_000) * 100.0)     # 990.32%
+    # leveraged ROI = net profit / total cash invested (growth on capital)
+    assert r.client_roi_pct == pytest.approx((1_244_070 / 1_261_450) * 100.0)   # 98.62%
     assert r.client_irr_pct is not None and r.client_irr_pct > 0
 
 
@@ -177,11 +179,11 @@ def test_premium_discount_boosts_returns():
     assert disc.insurance_irr_pct > base.insurance_irr_pct
 
 
-def test_leveraged_roi_is_cash_value_over_down_payment():
+def test_leveraged_roi_is_growth_on_total_invested():
     ill = build_illustration(SAMPLE, exit_year=20)
     r = ill.exit_analysis[20]
     assert r.client_roi_pct == pytest.approx(
-        (r.policy_value_usd / ill.summary.down_payment_usd) * 100.0
+        (r.net_profit_usd / r.total_invested_usd) * 100.0
     )
 
 

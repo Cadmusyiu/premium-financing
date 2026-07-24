@@ -18,6 +18,7 @@ export interface ExitYearRow {
   cumulative_installments_usd: number;
   net_equity_usd: number;
   surrender_proceeds_usd: number;
+  total_invested_usd: number;
   net_profit_usd: number;
   client_irr_pct: number | null;
   client_roi_pct: number;
@@ -41,6 +42,7 @@ export interface Summary {
   exit_year: number;
   policy_value_usd: number;
   insurance_irr_pct: number | null;
+  total_invested_usd: number;
   net_profit_usd: number;
   client_irr_pct: number | null;
   client_roi_pct: number;

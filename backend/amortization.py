@@ -39,9 +39,10 @@ class ExitYearRow:
     cumulative_installments_usd: float
     net_equity_usd: float          # policy value - loan balance
     surrender_proceeds_usd: float  # policy value - loan balance (cash to client at exit)
+    total_invested_usd: float      # down payment + installments paid to date
     net_profit_usd: float          # proceeds - down payment - installments paid
     client_irr_pct: Optional[float]
-    client_roi_pct: float
+    client_roi_pct: float          # net profit / total invested (growth on capital)
 
 
 @dataclass
@@ -64,6 +65,7 @@ class SummaryMetrics:
     exit_year: int
     policy_value_usd: float
     insurance_irr_pct: Optional[float]
+    total_invested_usd: float
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
@@ -92,9 +94,9 @@ def _client_cashflows(inp: FinancingInput, loan: LoanFigures,
 
 
 def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYearRow]:
-    # Year 0 (inception) = net premium paid: guaranteed value, zero non-guaranteed,
-    # zero return. Years 1..N come from the illustration cash value table.
-    policy_values = [loan.net_premium_paid_usd] + list(inp.cash_value_by_year)
+    # Year 0 (inception) = the guaranteed day-1 cash value (zero non-guaranteed).
+    # Years 1..N come from the illustration cash value table.
+    policy_values = [inp.day1_cash_value_usd] + list(inp.cash_value_by_year)
 
     rows: List[ExitYearRow] = []
     for year, policy_value in enumerate(policy_values):
@@ -105,7 +107,8 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
         cum_interest = loan.monthly_interest_usd * min(months, loan.loan_term_months)
 
         surrender_proceeds = policy_value - loan_balance
-        net_profit = surrender_proceeds - loan.down_payment_usd - cum_installments
+        total_invested = loan.down_payment_usd + cum_installments
+        net_profit = surrender_proceeds - total_invested
 
         if year == 0:
             ins_irr = None
@@ -124,12 +127,13 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
                 cumulative_installments_usd=cum_installments,
                 net_equity_usd=policy_value - loan_balance,
                 surrender_proceeds_usd=surrender_proceeds,
+                total_invested_usd=total_invested,
                 net_profit_usd=net_profit,
                 client_irr_pct=_pct(client_irr),
-                # Leveraged ROI = total cash value (guaranteed + non-guaranteed)
-                # divided by the client's down payment (gross leverage multiple).
-                client_roi_pct=(policy_value / loan.down_payment_usd) * 100.0
-                if loan.down_payment_usd > 0
+                # Leveraged ROI = growth on capital = net profit / total cash invested
+                # (down payment + all installments paid to date).
+                client_roi_pct=(net_profit / total_invested) * 100.0
+                if total_invested > 0
                 else 0.0,
             )
         )
@@ -190,6 +194,7 @@ def build_summary(inp: FinancingInput, loan: LoanFigures,
         exit_year=exit_year,
         policy_value_usd=r.policy_value_usd,
         insurance_irr_pct=r.insurance_irr_pct,
+        total_invested_usd=r.total_invested_usd,
         net_profit_usd=r.net_profit_usd,
         client_irr_pct=r.client_irr_pct,
         client_roi_pct=r.client_roi_pct,

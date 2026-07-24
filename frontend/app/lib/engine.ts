@@ -74,8 +74,8 @@ export function buildIllustration(inp: FinancingInput): Illustration {
   const outstanding = (month: number) =>
     Math.max(loan - monthlyPrincipal * Math.min(month, termMonths), 0);
 
-  // Year 0 (inception) = net premium paid; years 1..N from the illustration table.
-  const policyValues = [netPremium, ...table];
+  // Year 0 (inception) = the guaranteed day-1 cash value; years 1..N from the table.
+  const policyValues = [inp.day1_cash_value_usd, ...table];
 
   const rows: ExitYearRow[] = [];
   policyValues.forEach((policyValue, year) => {
@@ -85,7 +85,8 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     const cumInterest = monthlyInterest * Math.min(months, termMonths);
 
     const surrenderProceeds = policyValue - loanBalance;
-    const netProfit = surrenderProceeds - downPayment - cumInstallments;
+    const totalInvested = downPayment + cumInstallments;
+    const netProfit = surrenderProceeds - totalInvested;
 
     let insIrr: number | null = null;
     let clientIrr: number | null = null;
@@ -108,10 +109,11 @@ export function buildIllustration(inp: FinancingInput): Illustration {
       cumulative_installments_usd: cumInstallments,
       net_equity_usd: policyValue - loanBalance,
       surrender_proceeds_usd: surrenderProceeds,
+      total_invested_usd: totalInvested,
       net_profit_usd: netProfit,
       client_irr_pct: pctOrNull(clientIrr),
-      // Leveraged ROI = total cash value / down payment (gross leverage multiple)
-      client_roi_pct: downPayment > 0 ? (policyValue / downPayment) * 100 : 0,
+      // Leveraged ROI = growth on capital = net profit / total cash invested
+      client_roi_pct: totalInvested > 0 ? (netProfit / totalInvested) * 100 : 0,
     });
   });
 
@@ -163,6 +165,7 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     exit_year: exitYear,
     policy_value_usd: r.policy_value_usd,
     insurance_irr_pct: r.insurance_irr_pct,
+    total_invested_usd: r.total_invested_usd,
     net_profit_usd: r.net_profit_usd,
     client_irr_pct: r.client_irr_pct,
     client_roi_pct: r.client_roi_pct,

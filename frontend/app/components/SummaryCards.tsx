@@ -60,14 +60,14 @@ export default function SummaryCards({ s }: { s: Summary }) {
           label={`Client IRR · exit Y${s.exit_year}`}
           value={pct(s.client_irr_pct)}
           valueClass={irrClass}
-          sub="annualized, on down payment"
+          sub="annualized return (money-weighted)"
           highlight
         />
         <Card
           label="Net Profit"
           value={usd(s.net_profit_usd)}
           valueClass={signColor(s.net_profit_usd)}
-          sub={`Leveraged ROI ${(s.client_roi_pct / 100).toFixed(1)}× (cash value ÷ down payment)`}
+          sub={`ROI ${pct(s.client_roi_pct)} · invested ${usd(s.total_invested_usd)}`}
         />
         <Card
           label="Insurance IRR (unleveraged)"

@@ -53,6 +53,7 @@ class ExitYearRowOut(BaseModel):
     cumulative_installments_usd: float
     net_equity_usd: float
     surrender_proceeds_usd: float
+    total_invested_usd: float
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
@@ -76,6 +77,7 @@ class SummaryOut(BaseModel):
     exit_year: int
     policy_value_usd: float
     insurance_irr_pct: Optional[float]
+    total_invested_usd: float
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
