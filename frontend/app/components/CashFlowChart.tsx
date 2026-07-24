@@ -27,18 +27,12 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-export default function ReturnCharts({
-  rows,
-  downPayment,
-}: {
-  rows: ExitYearRow[];
-  downPayment: number;
-}) {
+export default function ReturnCharts({ rows }: { rows: ExitYearRow[] }) {
   const { t } = useLang();
   const valueData = rows.map((r) => ({
     year: r.year,
-    policy: Math.round(r.policy_value_usd),
-    cost: Math.round(downPayment + r.cumulative_installments_usd),
+    total: Math.round(r.policy_value_usd),
+    guaranteed: Math.round(r.guaranteed_value_usd),
   }));
 
   const irrData = rows.map((r) => ({
@@ -57,8 +51,8 @@ export default function ReturnCharts({
             <YAxis tickFormatter={fmtCompactUsd} tick={{ fontSize: 11 }} width={56} />
             <Tooltip formatter={(v: number) => fmtCompactUsd(v)} labelFormatter={(y) => t("year_n", { n: y })} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line type="monotone" dataKey="policy" name={t("legend_policy_value")} stroke="#0f9d58" strokeWidth={2} dot={false} />
-            <Line type="monotone" dataKey="cost" name={t("legend_cum_outlay")} stroke="#d93025" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="total" name={t("legend_policy_value")} stroke="#0f9d58" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="guaranteed" name={t("legend_guaranteed")} stroke="#475569" strokeWidth={2} strokeDasharray="5 4" dot={false} />
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>

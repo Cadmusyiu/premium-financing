@@ -77,15 +77,25 @@ export default function InputForm({ value, onChange }: Props) {
   const { t } = useLang();
   const isBalloon = (value.loan_structure ?? "amortizing") === "balloon";
 
-  const tableText = value.cash_value_by_year.join("\n");
-  const parseTable = (text: string) => {
-    const nums = text
+  const parseNums = (text: string) =>
+    text
       .split(/\n+/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
       .map((line) => Number(line.replace(/[$,]/g, "")))
       .filter((n) => !Number.isNaN(n) && n >= 0);
+
+  const tableText = value.cash_value_by_year.join("\n");
+  const parseTable = (text: string) => {
+    const nums = parseNums(text);
     if (nums.length > 0) onChange({ cash_value_by_year: nums });
+  };
+
+  const guaranteedList = value.guaranteed_cash_value_by_year ?? value.cash_value_by_year;
+  const guaranteedText = guaranteedList.join("\n");
+  const parseGuaranteed = (text: string) => {
+    const nums = parseNums(text);
+    if (nums.length > 0) onChange({ guaranteed_cash_value_by_year: nums });
   };
 
   return (
@@ -177,6 +187,25 @@ export default function InputForm({ value, onChange }: Props) {
           onClick={() => onChange({ cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL] })}
         >
           {t("reset_table")}
+        </button>
+      </details>
+
+      <details className="mt-2 rounded-md border border-slate-700 bg-navy-800/50 p-3">
+        <summary className="cursor-pointer text-sm font-medium text-slate-200">
+          {t("guaranteed_table", { n: guaranteedList.length })}
+        </summary>
+        <p className="mt-2 text-xs text-slate-400">{t("guaranteed_table_hint")}</p>
+        <textarea
+          className={`${inputCls} h-40 font-mono`}
+          value={guaranteedText}
+          onChange={(e) => parseGuaranteed(e.target.value)}
+        />
+        <button
+          type="button"
+          className="mt-2 rounded-md bg-navy-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-navy-800"
+          onClick={() => onChange({ guaranteed_cash_value_by_year: [...value.cash_value_by_year] })}
+        >
+          {t("reset_guaranteed")}
         </button>
       </details>
     </div>

@@ -42,7 +42,24 @@ function Card({
   );
 }
 
-export default function SummaryCards({ s }: { s: Summary }) {
+function Mini({ label, value, cls }: { label: string; value: string; cls: string }) {
+  return (
+    <div>
+      <div className="text-[11px] font-medium uppercase tracking-wide text-amber-700/80">{label}</div>
+      <div className={`mt-0.5 text-base font-semibold tabular-nums ${cls}`}>{value}</div>
+    </div>
+  );
+}
+
+export default function SummaryCards({
+  s,
+  worst,
+  worstActive,
+}: {
+  s: Summary;
+  worst: Summary | null;
+  worstActive: boolean;
+}) {
   const { t } = useLang();
   const irrClass =
     s.client_irr_pct === null ? "text-slate-300" : s.client_irr_pct >= 0 ? "text-positive" : "text-negative";
@@ -57,14 +74,41 @@ export default function SummaryCards({ s }: { s: Summary }) {
         </div>
       )}
 
+      {/* Worst-case (guaranteed-only) downside strip */}
+      <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
+          {t("worst_case_title")}
+        </div>
+        {worstActive && worst ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Mini label={t("worst_sub_irr")} value={pct(worst.client_irr_pct)} cls={signColor(worst.client_irr_pct)} />
+            <Mini label={t("worst_sub_profit")} value={usd(worst.net_profit_usd)} cls={signColor(worst.net_profit_usd)} />
+            <Mini label={t("worst_sub_leveraged")} value={pct(worst.client_leveraged_pct)} cls={signColor(worst.client_leveraged_pct)} />
+            <Mini
+              label={t("worst_sub_breakeven")}
+              value={worst.break_even_year ? t("year_n", { n: worst.break_even_year }) : t("never")}
+              cls={worst.break_even_year ? "text-positive" : "text-negative"}
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-amber-700/80">{t("worst_case_note")}</p>
+        )}
+      </div>
+
       {/* Headline row: the client-facing return at the selected exit year */}
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Card
           label={t("client_irr_exit", { n: s.exit_year })}
           value={pct(s.client_irr_pct)}
           valueClass={irrClass}
           sub={t("annualized_mw")}
           highlight
+        />
+        <Card
+          label={t("leveraged_return")}
+          value={pct(s.client_leveraged_pct)}
+          valueClass={signColor(s.client_leveraged_pct)}
+          sub={t("leveraged_sub")}
         />
         <Card
           label={t("net_profit")}
@@ -133,7 +177,11 @@ export default function SummaryCards({ s }: { s: Summary }) {
             sub={t("yy_flat_r", { y: s.loan_term_years, r: pct(s.flat_rate_annual * 100) })}
           />
         )}
-        <Card label={t("policy_value_exit")} value={usd(s.policy_value_usd)} />
+        <Card
+          label={t("policy_value_exit")}
+          value={usd(s.policy_value_usd)}
+          sub={t("g_ng", { g: usd(s.guaranteed_value_usd), ng: usd(s.non_guaranteed_value_usd) })}
+        />
       </div>
     </div>
   );

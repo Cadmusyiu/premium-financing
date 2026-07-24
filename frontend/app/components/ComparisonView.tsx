@@ -57,6 +57,7 @@ export default function ComparisonView({ base }: { base: FinancingInput }) {
   };
   const irrBetter = cmp(A.client_irr_pct, B.client_irr_pct);
   const profitBetter = cmp(A.net_profit_usd, B.net_profit_usd);
+  const leveragedBetter = cmp(A.client_leveraged_pct, B.client_leveraged_pct);
 
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -83,6 +84,7 @@ export default function ComparisonView({ base }: { base: FinancingInput }) {
             <Row label={t("policy_value_exit")} a={usd(A.policy_value_usd)} b={usd(B.policy_value_usd)} />
             <Row label={t("net_profit")} a={usd(A.net_profit_usd)} b={usd(B.net_profit_usd)} better={profitBetter} />
             <Row label={t("th_client_irr")} a={pct(A.client_irr_pct)} b={pct(B.client_irr_pct)} better={irrBetter} />
+            <Row label={t("row_leveraged")} a={pct(A.client_leveraged_pct)} b={pct(B.client_leveraged_pct)} better={leveragedBetter} />
             <Row label={t("row_roi_growth")} a={pct(A.client_roi_pct)} b={pct(B.client_roi_pct)} />
             <Row
               label={t("breakeven_year")}

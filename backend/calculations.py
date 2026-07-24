@@ -56,6 +56,9 @@ class FinancingInput:
     cash_value_by_year: List[float] = field(
         default_factory=lambda: list(LEGEND_POWER_SUPREME_TOTAL)
     )
+    # Guaranteed portion per year; non-guaranteed = total − guaranteed.
+    # Defaults to the total table (non-guaranteed reads 0) until real figures are given.
+    guaranteed_cash_value_by_year: Optional[List[float]] = None
 
     @property
     def loan_term_months(self) -> int:

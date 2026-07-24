@@ -20,6 +20,8 @@ const DEFAULT_INPUT: FinancingInput = {
   loan_structure: "amortizing",
   capital_amort_pct: 0.05,
   cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL],
+  // Placeholder = total table (non-guaranteed reads 0) until real guaranteed figures are entered.
+  guaranteed_cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL],
   exit_year: 20,
 };
 
@@ -61,6 +63,17 @@ function Dashboard() {
   const illustration = useMemo(() => buildIllustration(debounced), [debounced]);
   // exit_analysis includes the year-0 baseline row; real policy years exclude it
   const realYears = illustration.exit_analysis.length - 1;
+
+  // Worst case = rerun the whole illustration on guaranteed cash values only.
+  // Only meaningful when a distinct guaranteed table (same length) is supplied.
+  const worst = useMemo(() => {
+    const g = debounced.guaranteed_cash_value_by_year;
+    const total = debounced.cash_value_by_year;
+    if (!g || g.length !== total.length) return null;
+    if (!g.some((v, i) => v !== total[i])) return null;
+    return buildIllustration({ ...debounced, cash_value_by_year: g }).summary;
+  }, [debounced]);
+  const worstActive = worst !== null;
 
   const onChange = (patch: Partial<FinancingInput>) =>
     setInput((prev) => {
@@ -124,11 +137,8 @@ function Dashboard() {
                   </select>
                 </div>
 
-                <SummaryCards s={illustration.summary} />
-                <ReturnCharts
-                  rows={illustration.exit_analysis}
-                  downPayment={illustration.summary.down_payment_usd}
-                />
+                <SummaryCards s={illustration.summary} worst={worst} worstActive={worstActive} />
+                <ReturnCharts rows={illustration.exit_analysis} />
                 <ExitAnalysisTable
                   rows={illustration.exit_analysis}
                   selectedYear={illustration.summary.exit_year}

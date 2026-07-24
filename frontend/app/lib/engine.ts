@@ -104,6 +104,13 @@ export function buildIllustration(inp: FinancingInput): Illustration {
 
   // Year 0 (inception) = the guaranteed day-1 cash value; years 1..N from the table.
   const policyValues = [inp.day1_cash_value_usd, ...table];
+  // Guaranteed portion per year (defaults to the total table until real guaranteed
+  // figures are supplied, in which case non-guaranteed reads 0). Non-guaranteed
+  // = total − guaranteed.
+  const guaranteedTable =
+    inp.guaranteed_cash_value_by_year && inp.guaranteed_cash_value_by_year.length
+      ? inp.guaranteed_cash_value_by_year
+      : table;
 
   const rows: ExitYearRow[] = [];
   policyValues.forEach((policyValue, year) => {
@@ -160,9 +167,25 @@ export function buildIllustration(inp: FinancingInput): Illustration {
       if (growthMultiple > 0) clientAnnualized = (growthMultiple ** (1 / year) - 1) * 100;
     }
 
+    // Leveraged return on equity R(L): annualized multiple of the net cash the
+    // client walks away with — surrender proceeds minus the installments they
+    // serviced — over the INITIAL down payment only. Because the denominator is
+    // just the upfront equity (not every dollar deployed), it reads higher than
+    // the CAGR / money-weighted IRR: that gap IS the leverage effect on equity.
+    let clientLeveraged: number | null = null;
+    if (year >= 1 && downPayment > 0) {
+      const netInflow = surrenderProceeds - cumInstallments; // cash kept after servicing the loan
+      if (netInflow > 0) clientLeveraged = (netInflow / downPayment) ** (1 / year) - 1;
+    }
+
+    const guaranteedValue = year === 0 ? inp.day1_cash_value_usd : guaranteedTable[year - 1] ?? policyValue;
+    const nonGuaranteedValue = policyValue - guaranteedValue;
+
     rows.push({
       year,
       policy_value_usd: policyValue,
+      guaranteed_value_usd: guaranteedValue,
+      non_guaranteed_value_usd: nonGuaranteedValue,
       insurance_irr_pct: pctOrNull(insIrr),
       loan_balance_usd: loanBalance,
       cumulative_interest_usd: cumInterest,
@@ -175,6 +198,7 @@ export function buildIllustration(inp: FinancingInput): Illustration {
       // Leveraged ROI = growth on capital = net profit / total cash invested
       client_roi_pct: totalInvested > 0 ? (netProfit / totalInvested) * 100 : 0,
       client_annualized_pct: clientAnnualized,
+      client_leveraged_pct: pctOrNull(clientLeveraged),
     });
   });
 
@@ -218,12 +242,15 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     monthly_installment_usd: monthlyInstallment,
     exit_year: exitYear,
     policy_value_usd: r.policy_value_usd,
+    guaranteed_value_usd: r.guaranteed_value_usd,
+    non_guaranteed_value_usd: r.non_guaranteed_value_usd,
     insurance_irr_pct: r.insurance_irr_pct,
     total_invested_usd: r.total_invested_usd,
     net_profit_usd: r.net_profit_usd,
     client_irr_pct: r.client_irr_pct,
     client_roi_pct: r.client_roi_pct,
     client_annualized_pct: r.client_annualized_pct,
+    client_leveraged_pct: r.client_leveraged_pct,
     break_even_year: breakEven,
     warnings,
   };

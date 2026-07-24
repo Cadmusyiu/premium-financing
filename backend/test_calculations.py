@@ -202,6 +202,48 @@ def test_annualized_return_is_cagr_and_below_irr():
     assert ill.summary.client_annualized_pct == pytest.approx(expected)
 
 
+def test_leveraged_return_is_annualized_multiple_on_down_payment():
+    ill = build_illustration(SAMPLE, exit_year=20)
+    r = ill.exit_analysis[20]
+    # R(L) = ((surrender proceeds − installments serviced) / down payment)^(1/n) − 1
+    net_inflow = r.surrender_proceeds_usd - r.cumulative_installments_usd
+    expected = ((net_inflow / 253_000) ** (1.0 / 20) - 1.0) * 100.0
+    assert r.client_leveraged_pct == pytest.approx(expected)
+    assert r.client_leveraged_pct == pytest.approx(9.30, abs=1e-2)
+    # leverage effect: return on the small down payment reads above the CAGR on
+    # all capital deployed (denominator is equity only, not total invested).
+    assert r.client_leveraged_pct > r.client_annualized_pct
+    # year-0 baseline has no leveraged figure
+    assert ill.exit_analysis[0].client_leveraged_pct is None
+    # summary carries the selected exit year's figure
+    assert ill.summary.client_leveraged_pct == pytest.approx(expected)
+
+
+def test_guaranteed_non_guaranteed_split():
+    guaranteed = [g * 0.6 for g in LEGEND_POWER_SUPREME_TOTAL]  # pretend 60% is guaranteed
+    inp = FinancingInput(
+        total_premium_usd=1_000_000,
+        cash_value_by_year=list(LEGEND_POWER_SUPREME_TOTAL),
+        guaranteed_cash_value_by_year=guaranteed,
+    )
+    ill = build_illustration(inp, exit_year=20)
+    r = ill.exit_analysis[20]
+    assert r.guaranteed_value_usd == pytest.approx(2_505_520 * 0.6)
+    assert r.non_guaranteed_value_usd == pytest.approx(2_505_520 * 0.4)
+    # guaranteed + non-guaranteed always reconstructs the total policy value
+    assert r.guaranteed_value_usd + r.non_guaranteed_value_usd == pytest.approx(r.policy_value_usd)
+    # summary carries the exit-year split
+    assert ill.summary.guaranteed_value_usd == pytest.approx(2_505_520 * 0.6)
+
+
+def test_guaranteed_defaults_to_total_zero_non_guaranteed():
+    # No guaranteed table supplied -> non-guaranteed reads 0 (placeholder behaviour).
+    ill = build_illustration(SAMPLE, exit_year=20)
+    r = ill.exit_analysis[20]
+    assert r.guaranteed_value_usd == pytest.approx(2_505_520)
+    assert r.non_guaranteed_value_usd == pytest.approx(0.0)
+
+
 def test_high_ltv_warns():
     inp = FinancingInput(total_premium_usd=1_000_000, loan_ltv_pct=0.95,
                          day1_cash_value_usd=830_000)

@@ -33,6 +33,8 @@ from calculations import (
 class ExitYearRow:
     year: int
     policy_value_usd: float
+    guaranteed_value_usd: float
+    non_guaranteed_value_usd: float
     insurance_irr_pct: Optional[float]
     loan_balance_usd: float
     cumulative_interest_usd: float
@@ -44,6 +46,7 @@ class ExitYearRow:
     client_irr_pct: Optional[float]
     client_roi_pct: float          # net profit / total invested (growth on capital)
     client_annualized_pct: Optional[float]  # CAGR of the total return on invested capital
+    client_leveraged_pct: Optional[float]   # R(L): annualized multiple on the down payment (equity)
 
 
 @dataclass
@@ -69,12 +72,15 @@ class SummaryMetrics:
     # everything below is evaluated at the selected exit year
     exit_year: int
     policy_value_usd: float
+    guaranteed_value_usd: float
+    non_guaranteed_value_usd: float
     insurance_irr_pct: Optional[float]
     total_invested_usd: float
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
     client_annualized_pct: Optional[float]
+    client_leveraged_pct: Optional[float]
     break_even_year: Optional[int]
     warnings: List[str] = field(default_factory=list)
 
@@ -116,11 +122,20 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
     # Year 0 (inception) = the guaranteed day-1 cash value (zero non-guaranteed).
     # Years 1..N come from the illustration cash value table.
     policy_values = [inp.day1_cash_value_usd] + list(inp.cash_value_by_year)
+    # Guaranteed portion per year; non-guaranteed = total − guaranteed.
+    guaranteed_table = inp.guaranteed_cash_value_by_year or inp.cash_value_by_year
     is_balloon = loan.loan_structure == "balloon"
     term_years = loan.loan_term_months // 12
 
     rows: List[ExitYearRow] = []
     for year, policy_value in enumerate(policy_values):
+        if year == 0:
+            guaranteed_value = inp.day1_cash_value_usd
+        elif year - 1 < len(guaranteed_table):
+            guaranteed_value = guaranteed_table[year - 1]
+        else:
+            guaranteed_value = policy_value
+        non_guaranteed_value = policy_value - guaranteed_value
         months = year * 12
         loan_balance = outstanding_principal(loan, months)
         cum_installments = installments_paid(loan, months)
@@ -143,6 +158,15 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
             if growth_multiple > 0:
                 client_annualized = (growth_multiple ** (1.0 / year) - 1.0) * 100.0
 
+        # Leveraged return on equity R(L): annualized multiple of the net cash the
+        # client walks away with (surrender proceeds − installments serviced) over
+        # the initial down payment only — the leverage effect on upfront equity.
+        client_leveraged = None
+        if year >= 1 and loan.down_payment_usd > 0:
+            net_inflow = surrender_proceeds - cum_installments
+            if net_inflow > 0:
+                client_leveraged = (net_inflow / loan.down_payment_usd) ** (1.0 / year) - 1.0
+
         if year == 0:
             ins_irr = None
             client_irr = None
@@ -158,6 +182,8 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
             ExitYearRow(
                 year=year,
                 policy_value_usd=policy_value,
+                guaranteed_value_usd=guaranteed_value,
+                non_guaranteed_value_usd=non_guaranteed_value,
                 insurance_irr_pct=_pct(ins_irr),
                 loan_balance_usd=loan_balance,
                 cumulative_interest_usd=cum_interest,
@@ -173,6 +199,7 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
                 if total_invested > 0
                 else 0.0,
                 client_annualized_pct=client_annualized,
+                client_leveraged_pct=_pct(client_leveraged),
             )
         )
     return rows
@@ -235,12 +262,15 @@ def build_summary(inp: FinancingInput, loan: LoanFigures,
         monthly_installment_usd=loan.monthly_installment_usd,
         exit_year=exit_year,
         policy_value_usd=r.policy_value_usd,
+        guaranteed_value_usd=r.guaranteed_value_usd,
+        non_guaranteed_value_usd=r.non_guaranteed_value_usd,
         insurance_irr_pct=r.insurance_irr_pct,
         total_invested_usd=r.total_invested_usd,
         net_profit_usd=r.net_profit_usd,
         client_irr_pct=r.client_irr_pct,
         client_roi_pct=r.client_roi_pct,
         client_annualized_pct=r.client_annualized_pct,
+        client_leveraged_pct=r.client_leveraged_pct,
         break_even_year=break_even,
         warnings=warnings,
     )

@@ -23,6 +23,9 @@ class CalculateRequest(BaseModel):
         default_factory=lambda: list(LEGEND_POWER_SUPREME_TOTAL),
         description="Policy total cash value at end of each policy year (year 1..N)",
     )
+    guaranteed_cash_value_by_year: Optional[List[float]] = Field(
+        None, description="Guaranteed portion per year; non-guaranteed = total − guaranteed",
+    )
     exit_year: Optional[int] = Field(None, ge=1, description="Surrender year to summarize")
 
     @field_validator("cash_value_by_year")
@@ -52,12 +55,15 @@ class CalculateRequest(BaseModel):
             loan_structure=self.loan_structure,
             capital_amort_pct=self.capital_amort_pct,
             cash_value_by_year=self.cash_value_by_year,
+            guaranteed_cash_value_by_year=self.guaranteed_cash_value_by_year,
         )
 
 
 class ExitYearRowOut(BaseModel):
     year: int
     policy_value_usd: float
+    guaranteed_value_usd: float
+    non_guaranteed_value_usd: float
     insurance_irr_pct: Optional[float]
     loan_balance_usd: float
     cumulative_interest_usd: float
@@ -69,6 +75,7 @@ class ExitYearRowOut(BaseModel):
     client_irr_pct: Optional[float]
     client_roi_pct: float
     client_annualized_pct: Optional[float]
+    client_leveraged_pct: Optional[float]
 
 
 class SummaryOut(BaseModel):
@@ -92,12 +99,15 @@ class SummaryOut(BaseModel):
     monthly_installment_usd: float
     exit_year: int
     policy_value_usd: float
+    guaranteed_value_usd: float
+    non_guaranteed_value_usd: float
     insurance_irr_pct: Optional[float]
     total_invested_usd: float
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
     client_annualized_pct: Optional[float]
+    client_leveraged_pct: Optional[float]
     break_even_year: Optional[int]
     warnings: List[str]
 

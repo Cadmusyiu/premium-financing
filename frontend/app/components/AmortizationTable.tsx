@@ -17,6 +17,8 @@ export default function ExitAnalysisTable({
   const headers = [
     t("th_exit_yr"),
     t("th_policy_value"),
+    t("th_guaranteed"),
+    t("th_nonguar"),
     t("th_ins_irr"),
     t("th_loan_balance"),
     t("th_cum_interest"),
@@ -25,6 +27,7 @@ export default function ExitAnalysisTable({
     t("th_client_irr"),
     t("th_roi"),
     t("th_annualized"),
+    t("th_leveraged"),
   ];
   return (
     <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
@@ -61,8 +64,14 @@ export default function ExitAnalysisTable({
                   <td className="px-3 py-1.5 text-center font-semibold text-slate-700">
                     {r.year}
                   </td>
-                  <td className="px-3 py-1.5 tabular-nums text-slate-600">
+                  <td className="px-3 py-1.5 tabular-nums font-medium text-slate-700">
                     {usd(r.policy_value_usd)}
+                  </td>
+                  <td className="px-3 py-1.5 tabular-nums text-slate-600">
+                    {usd(r.guaranteed_value_usd)}
+                  </td>
+                  <td className="px-3 py-1.5 tabular-nums text-slate-500">
+                    {usd(r.non_guaranteed_value_usd)}
                   </td>
                   <td className={`px-3 py-1.5 tabular-nums ${signColor(r.insurance_irr_pct)}`}>
                     {pct(r.insurance_irr_pct)}
@@ -87,6 +96,9 @@ export default function ExitAnalysisTable({
                   </td>
                   <td className={`px-3 py-1.5 tabular-nums font-medium ${signColor(r.client_annualized_pct)}`}>
                     {pct(r.client_annualized_pct)}
+                  </td>
+                  <td className={`px-3 py-1.5 tabular-nums font-semibold ${signColor(r.client_leveraged_pct)}`}>
+                    {pct(r.client_leveraged_pct)}
                   </td>
                 </tr>
               );
