@@ -87,7 +87,7 @@ export default function SummaryCards({ s }: { s: Summary }) {
       </div>
 
       {/* Structure row — mirrors: notional − max loan − discount = net premium */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
         <Card label={t("notional_premium")} value={usd(s.total_premium_usd)} />
         <Card
           label={t("max_loan")}
@@ -104,12 +104,31 @@ export default function SummaryCards({ s }: { s: Summary }) {
           value={usd(s.down_payment_usd)}
           sub={t("notional_minus")}
         />
-        <Card label={t("total_interest")} value={usd(s.total_interest_usd)} />
         <Card
-          label={t("monthly_installment")}
-          value={usd(s.monthly_installment_usd)}
-          sub={t("yy_flat_r", { y: s.loan_term_years, r: pct(s.flat_rate_annual * 100) })}
+          label={t("total_interest")}
+          value={usd(s.total_interest_usd)}
+          sub={s.loan_structure === "balloon" ? t("reducing_bal_sub") : undefined}
         />
+        {s.loan_structure === "balloon" ? (
+          <>
+            <Card
+              label={t("annual_amort")}
+              value={usd(s.annual_amort_usd)}
+              sub={t("amort_sub", { p: pct(s.capital_amort_pct * 100) })}
+            />
+            <Card
+              label={t("balloon_at", { t: s.loan_term_years })}
+              value={usd(s.balloon_usd)}
+              sub={t("yy_flat_r", { y: s.loan_term_years, r: pct(s.flat_rate_annual * 100) })}
+            />
+          </>
+        ) : (
+          <Card
+            label={t("monthly_installment")}
+            value={usd(s.monthly_installment_usd)}
+            sub={t("yy_flat_r", { y: s.loan_term_years, r: pct(s.flat_rate_annual * 100) })}
+          />
+        )}
         <Card label={t("policy_value_exit")} value={usd(s.policy_value_usd)} />
       </div>
     </div>

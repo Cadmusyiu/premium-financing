@@ -1,11 +1,18 @@
+export type LoanStructure = "amortizing" | "balloon";
+
 export interface FinancingInput {
   total_premium_usd: number; // notional premium (drives the cash value table)
   loan_ltv_pct: number; // 0.90 == max loan is 90% of day-1 cash value
   day1_cash_value_usd: number; // guaranteed day-1 cash value (loan collateral basis)
   loan_term_years: number;
-  flat_rate_annual: number; // 0.035 == 3.5%
+  flat_rate_annual: number; // 0.035 == 3.5% (flat rate, or reducing-balance rate in balloon mode)
   premium_discount_pct: number; // 0.05 == 5% discount on the single premium
   cash_value_by_year: number[]; // total policy value at end of each policy year (yr 1..N)
+  // "amortizing": flat-rate, fully amortizing over the term (equal monthly installments).
+  // "balloon": pay capital_amort_pct of the loan each year (reducing-balance interest),
+  //            then repay the whole outstanding balance as a lump sum at term end.
+  loan_structure?: LoanStructure;
+  capital_amort_pct?: number; // 0.05 == repay 5% of the original loan principal per year (balloon mode)
   exit_year?: number | null;
 }
 
@@ -36,9 +43,13 @@ export interface Summary {
   day1_cash_value_usd: number;
   loan_term_years: number;
   flat_rate_annual: number;
+  loan_structure: LoanStructure;
+  capital_amort_pct: number;
+  annual_amort_usd: number; // balloon mode: capital_amort_pct × loan (yearly principal)
+  balloon_usd: number; // balloon mode: lump sum repaid at term end
   total_interest_usd: number;
   total_repayment_usd: number;
-  monthly_installment_usd: number;
+  monthly_installment_usd: number; // amortizing mode only (0 in balloon mode)
   exit_year: number;
   policy_value_usd: number;
   insurance_irr_pct: number | null;

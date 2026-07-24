@@ -14,7 +14,7 @@ const en: Dict = {
   tab_single: "Single",
   tab_compare: "Compare",
   footer:
-    "Flat-rate amortizing loan · surrender value per illustration · figures for illustration only, not a lending offer or guaranteed return.",
+    "Surrender value per illustration · figures for illustration only, not a lending offer or guaranteed return.",
 
   // inputs
   inputs_title: "Scenario Inputs",
@@ -25,8 +25,15 @@ const en: Dict = {
   day1_cv_hint: "Loan collateral basis — usually the Year-1 guaranteed value.",
   loan_term: "Loan Term (years)",
   loan_term_hint: "Amortization term of the bank loan.",
-  flat_rate: "Loan Flat Rate (annual %)",
+  flat_rate: "Loan Rate (annual %)",
   flat_rate_hint: "Flat rate — interest on full loan amount.",
+  flat_rate_hint_balloon: "Reducing-balance annual rate charged on the outstanding loan.",
+  loan_structure: "Loan Structure",
+  structure_amortizing: "Flat-rate amortizing",
+  structure_balloon: "Partial + Balloon",
+  capital_amort: "Capital Amortization (%/yr)",
+  capital_amort_hint:
+    "Each year repay this % of the original loan as principal; the balance is settled as a lump sum (balloon) at term end.",
   discount: "Premium Discount (%)",
   discount_hint: "Discount on the single premium — you pay less, policy value unchanged.",
   cv_table: "Policy Cash Value Table ({n} yrs)",
@@ -56,6 +63,10 @@ const en: Dict = {
   total_interest: "Total Interest",
   monthly_installment: "Monthly Installment",
   yy_flat_r: "{y}y · flat {r}",
+  annual_amort: "Annual Capital Amort.",
+  amort_sub: "{p} × loan / yr",
+  balloon_at: "Balloon @ Yr {t}",
+  reducing_bal_sub: "reducing-balance interest",
   policy_value_exit: "Policy Value @ Exit",
 
   // warnings (keys emitted by the engine)
@@ -115,7 +126,7 @@ const zh: Dict = {
   tab_single: "单一方案",
   tab_compare: "方案比较",
   footer:
-    "平息摊还贷款 · 退保价值以计划书为准 · 数字仅供演示，并非贷款要约或保证收益。",
+    "退保价值以计划书为准 · 数字仅供演示，并非贷款要约或保证收益。",
 
   inputs_title: "方案参数",
   total_premium: "总保费 (USD)",
@@ -125,8 +136,15 @@ const zh: Dict = {
   day1_cv_hint: "贷款抵押基础——通常为第一年保证价值。",
   loan_term: "贷款年期 (年)",
   loan_term_hint: "银行贷款的摊还年期。",
-  flat_rate: "贷款平息 (年利率 %)",
+  flat_rate: "贷款利率 (年 %)",
   flat_rate_hint: "平息——按全额贷款计息。",
+  flat_rate_hint_balloon: "按未偿还余额计算的年利率。",
+  loan_structure: "贷款结构",
+  structure_amortizing: "平息摊还",
+  structure_balloon: "分期 + 期末整付",
+  capital_amort: "每年还本比例 (%)",
+  capital_amort_hint:
+    "每年偿还原始贷款的此百分比作为本金；余额于期末一次整付（balloon）。",
   discount: "保费折扣 (%)",
   discount_hint: "趸缴保费折扣——实付较少，保单价值不变。",
   cv_table: "保单现金价值表 ({n} 年)",
@@ -154,6 +172,10 @@ const zh: Dict = {
   total_interest: "总利息",
   monthly_installment: "每月供款",
   yy_flat_r: "{y}年 · 平息 {r}",
+  annual_amort: "每年还本",
+  amort_sub: "{p} × 贷款 / 年",
+  balloon_at: "期末整付 @ 第 {t} 年",
+  reducing_bal_sub: "按余额计息",
   policy_value_exit: "退出时保单价值",
 
   warn_no_equity:

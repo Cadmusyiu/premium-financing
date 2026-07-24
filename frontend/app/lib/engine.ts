@@ -64,25 +64,64 @@ export function buildIllustration(inp: FinancingInput): Illustration {
   const loan = Math.min(inp.loan_ltv_pct * inp.day1_cash_value_usd, netPremium);
   const downPayment = netPremium - loan;
   const downPaymentPct = inp.total_premium_usd ? downPayment / inp.total_premium_usd : 0;
-  const totalInterest = loan * inp.flat_rate_annual * inp.loan_term_years;
-  const totalRepayment = loan + totalInterest;
-  const termMonths = Math.round(inp.loan_term_years * 12);
-  const monthlyInstallment = totalRepayment / termMonths;
-  const monthlyPrincipal = loan / termMonths;
-  const monthlyInterest = totalInterest / termMonths;
+  const rate = inp.flat_rate_annual;
+  const termYears = inp.loan_term_years;
+  const termMonths = Math.round(termYears * 12);
+  const structure = inp.loan_structure ?? "amortizing";
+  const capitalAmortPct = inp.capital_amort_pct ?? 0.05;
 
-  const outstanding = (month: number) =>
+  // ---- Loan repayment schedule --------------------------------------------
+  // Both modes expose, for any exit year Y: the outstanding balance settled at
+  // exit, the cumulative interest, and the cumulative cash paid to the bank.
+
+  // Flat-rate amortizing (monthly, equal installments to zero over the term).
+  const totalInterestFlat = loan * rate * termYears;
+  const monthlyInstallment = structure === "amortizing" ? (loan + totalInterestFlat) / termMonths : 0;
+  const monthlyPrincipal = loan / termMonths;
+  const monthlyInterestFlat = totalInterestFlat / termMonths;
+  const outstandingFlat = (month: number) =>
     Math.max(loan - monthlyPrincipal * Math.min(month, termMonths), 0);
+
+  // Partial + balloon (annual): repay capitalAmortPct × loan each year on a
+  // reducing balance, then settle the remaining balance as a lump sum at term end.
+  const annualAmort = capitalAmortPct * loan; // scheduled yearly principal
+  const balYear: number[] = [loan]; // outstanding after year k's scheduled payment (index 0..termYears)
+  const cumIntYear: number[] = [0]; // cumulative interest through year k
+  const cumPrinYear: number[] = [0]; // cumulative principal paid from pocket through year k
+  const annualPay: number[] = [0]; // cash paid to the bank in year k (k >= 1)
+  for (let k = 1; k <= termYears; k++) {
+    const bStart = balYear[k - 1];
+    const interestK = bStart * rate; // reducing-balance interest on the year's opening balance
+    const principalK = k < termYears ? Math.min(annualAmort, bStart) : bStart; // final year = balloon
+    balYear[k] = bStart - principalK;
+    cumIntYear[k] = cumIntYear[k - 1] + interestK;
+    cumPrinYear[k] = cumPrinYear[k - 1] + principalK;
+    annualPay[k] = interestK + principalK;
+  }
+  const balloon = termYears >= 1 ? balYear[termYears - 1] : 0; // lump repaid in the final year
+  const totalInterest = structure === "amortizing" ? totalInterestFlat : cumIntYear[termYears];
+  const totalRepayment = loan + totalInterest;
 
   // Year 0 (inception) = the guaranteed day-1 cash value; years 1..N from the table.
   const policyValues = [inp.day1_cash_value_usd, ...table];
 
   const rows: ExitYearRow[] = [];
   policyValues.forEach((policyValue, year) => {
-    const months = year * 12;
-    const loanBalance = outstanding(months);
-    const cumInstallments = monthlyInstallment * Math.min(months, termMonths);
-    const cumInterest = monthlyInterest * Math.min(months, termMonths);
+    let loanBalance: number;
+    let cumInstallments: number;
+    let cumInterest: number;
+
+    if (structure === "balloon") {
+      const kEff = Math.min(year, termYears);
+      loanBalance = balYear[kEff]; // 0 once the term (and its balloon) has passed
+      cumInterest = cumIntYear[kEff];
+      cumInstallments = cumIntYear[kEff] + cumPrinYear[kEff];
+    } else {
+      const months = year * 12;
+      loanBalance = outstandingFlat(months);
+      cumInterest = monthlyInterestFlat * Math.min(months, termMonths);
+      cumInstallments = monthlyInstallment * Math.min(months, termMonths);
+    }
 
     const surrenderProceeds = policyValue - loanBalance;
     const totalInvested = downPayment + cumInstallments;
@@ -92,12 +131,23 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     let clientIrr: number | null = null;
     if (year >= 1) {
       insIrr = insuranceIrr(netPremium, policyValue, year);
-      // client monthly cash flows: -down at m0, -installment while loan runs, +proceeds at exit
-      const cf = new Array(months + 1).fill(0);
-      cf[0] = -downPayment;
-      for (let m = 1; m <= months; m++) if (m <= termMonths) cf[m] -= monthlyInstallment;
-      cf[months] += surrenderProceeds;
-      clientIrr = annualizeMonthly(irr(cf));
+      if (structure === "balloon") {
+        // annual cash flows -> annual IRR directly (payments land at year ends)
+        const kEff = Math.min(year, termYears);
+        const cf = new Array(year + 1).fill(0);
+        cf[0] = -downPayment;
+        for (let k = 1; k <= kEff; k++) cf[k] -= annualPay[k];
+        cf[year] += surrenderProceeds;
+        clientIrr = irr(cf);
+      } else {
+        // client monthly cash flows: -down at m0, -installment while loan runs, +proceeds at exit
+        const months = year * 12;
+        const cf = new Array(months + 1).fill(0);
+        cf[0] = -downPayment;
+        for (let m = 1; m <= months; m++) if (m <= termMonths) cf[m] -= monthlyInstallment;
+        cf[months] += surrenderProceeds;
+        clientIrr = annualizeMonthly(irr(cf));
+      }
     }
 
     rows.push({
@@ -148,6 +198,10 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     day1_cash_value_usd: inp.day1_cash_value_usd,
     loan_term_years: inp.loan_term_years,
     flat_rate_annual: inp.flat_rate_annual,
+    loan_structure: structure,
+    capital_amort_pct: capitalAmortPct,
+    annual_amort_usd: annualAmort,
+    balloon_usd: balloon,
     total_interest_usd: totalInterest,
     total_repayment_usd: totalRepayment,
     monthly_installment_usd: monthlyInstallment,

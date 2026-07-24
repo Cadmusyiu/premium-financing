@@ -75,6 +75,7 @@ function NumberField({
 
 export default function InputForm({ value, onChange }: Props) {
   const { t } = useLang();
+  const isBalloon = (value.loan_structure ?? "amortizing") === "balloon";
 
   const tableText = value.cash_value_by_year.join("\n");
   const parseTable = (text: string) => {
@@ -126,7 +127,27 @@ export default function InputForm({ value, onChange }: Props) {
         </select>
       </Field>
 
-      <Field label={t("flat_rate")} hint={t("flat_rate_hint")}>
+      <Field label={t("loan_structure")}>
+        <select
+          className={inputCls}
+          value={value.loan_structure ?? "amortizing"}
+          onChange={(e) => onChange({ loan_structure: e.target.value as FinancingInput["loan_structure"] })}
+        >
+          <option value="amortizing">{t("structure_amortizing")}</option>
+          <option value="balloon">{t("structure_balloon")}</option>
+        </select>
+      </Field>
+
+      {isBalloon && (
+        <Field label={t("capital_amort")} hint={t("capital_amort_hint")}>
+          <NumberField
+            value={+((value.capital_amort_pct ?? 0.05) * 100).toFixed(4)}
+            onValue={(n) => onChange({ capital_amort_pct: n / 100 })}
+          />
+        </Field>
+      )}
+
+      <Field label={t("flat_rate")} hint={isBalloon ? t("flat_rate_hint_balloon") : t("flat_rate_hint")}>
         <NumberField
           value={+(value.flat_rate_annual * 100).toFixed(4)}
           onValue={(n) => onChange({ flat_rate_annual: n / 100 })}

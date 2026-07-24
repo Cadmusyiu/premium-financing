@@ -17,6 +17,8 @@ const DEFAULT_INPUT: FinancingInput = {
   loan_term_years: 10,
   flat_rate_annual: 0.035,
   premium_discount_pct: 0,
+  loan_structure: "amortizing",
+  capital_amort_pct: 0.05,
   cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL],
   exit_year: 20,
 };
