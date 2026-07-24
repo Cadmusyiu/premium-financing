@@ -58,6 +58,10 @@ class SummaryMetrics:
     day1_cash_value_usd: float
     loan_term_years: int
     flat_rate_annual: float
+    loan_structure: str
+    capital_amort_pct: float
+    annual_amort_usd: float
+    balloon_usd: float
     total_interest_usd: float
     total_repayment_usd: float
     monthly_installment_usd: float
@@ -93,18 +97,36 @@ def _client_cashflows(inp: FinancingInput, loan: LoanFigures,
     return cf
 
 
+def _client_cashflows_annual(loan: LoanFigures, exit_year: int,
+                             surrender_proceeds: float) -> List[float]:
+    """Annual client cash flows for the balloon structure (year 0 = down payment)."""
+    term_years = loan.loan_term_months // 12
+    k_eff = min(exit_year, term_years)
+    cf = [0.0] * (exit_year + 1)
+    cf[0] = -loan.down_payment_usd
+    for k in range(1, k_eff + 1):
+        cf[k] -= loan.annual_pay[k]
+    cf[exit_year] += surrender_proceeds
+    return cf
+
+
 def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYearRow]:
     # Year 0 (inception) = the guaranteed day-1 cash value (zero non-guaranteed).
     # Years 1..N come from the illustration cash value table.
     policy_values = [inp.day1_cash_value_usd] + list(inp.cash_value_by_year)
+    is_balloon = loan.loan_structure == "balloon"
+    term_years = loan.loan_term_months // 12
 
     rows: List[ExitYearRow] = []
     for year, policy_value in enumerate(policy_values):
         months = year * 12
         loan_balance = outstanding_principal(loan, months)
         cum_installments = installments_paid(loan, months)
-        # interest portion accrued so far (flat-rate spreads interest evenly)
-        cum_interest = loan.monthly_interest_usd * min(months, loan.loan_term_months)
+        if is_balloon:
+            cum_interest = loan.cum_int_year[min(year, term_years)]
+        else:
+            # flat-rate spreads interest evenly across the term
+            cum_interest = loan.monthly_interest_usd * min(months, loan.loan_term_months)
 
         surrender_proceeds = policy_value - loan_balance
         total_invested = loan.down_payment_usd + cum_installments
@@ -113,6 +135,10 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
         if year == 0:
             ins_irr = None
             client_irr = None
+        elif is_balloon:
+            ins_irr = insurance_irr(loan.net_premium_paid_usd, policy_value, year)
+            # annual cash flows -> annual IRR directly (no monthly annualization)
+            client_irr = irr(_client_cashflows_annual(loan, year, surrender_proceeds))
         else:
             ins_irr = insurance_irr(loan.net_premium_paid_usd, policy_value, year)
             client_irr = annualize_monthly(irr(_client_cashflows(inp, loan, year, surrender_proceeds)))
@@ -188,6 +214,10 @@ def build_summary(inp: FinancingInput, loan: LoanFigures,
         day1_cash_value_usd=inp.day1_cash_value_usd,
         loan_term_years=inp.loan_term_years,
         flat_rate_annual=inp.flat_rate_annual,
+        loan_structure=loan.loan_structure,
+        capital_amort_pct=loan.capital_amort_pct,
+        annual_amort_usd=loan.annual_amort_usd,
+        balloon_usd=loan.balloon_usd,
         total_interest_usd=loan.total_interest_usd,
         total_repayment_usd=loan.total_repayment_usd,
         monthly_installment_usd=loan.monthly_installment_usd,

@@ -44,8 +44,13 @@ class FinancingInput:
     loan_ltv_pct: float = 0.90              # max loan as % of the day-1 cash value
     day1_cash_value_usd: float = 830_000    # guaranteed day-1 cash value (loan collateral basis)
     loan_term_years: int = 10               # amortization term of the loan
-    flat_rate_annual: float = 0.035         # loan flat rate, e.g. 0.035 == 3.5% p.a.
+    flat_rate_annual: float = 0.035         # loan rate (flat, or reducing-balance in balloon mode)
     premium_discount_pct: float = 0.0       # discount on the single premium, e.g. 0.05 == 5%
+    # "amortizing": flat-rate, fully amortizing over the term (equal monthly installments).
+    # "balloon": repay capital_amort_pct of the loan each year on a reducing balance,
+    #            then settle the remaining balance as a lump sum at term end.
+    loan_structure: str = "amortizing"      # "amortizing" | "balloon"
+    capital_amort_pct: float = 0.05         # balloon mode: yearly principal as % of the loan
     # Policy total cash value at end of each policy year (index 0 == year 1).
     # Year 0 (inception) is synthesized by the engine as the net premium paid.
     cash_value_by_year: List[float] = field(
@@ -76,6 +81,15 @@ class LoanFigures:
     monthly_principal_usd: float
     monthly_interest_usd: float
     loan_term_months: int
+    loan_structure: str = "amortizing"
+    capital_amort_pct: float = 0.0
+    annual_amort_usd: float = 0.0           # balloon mode: capital_amort_pct × loan
+    balloon_usd: float = 0.0                # balloon mode: lump sum repaid at term end
+    # Balloon-mode annual schedule, indexed by year 0..term (empty for amortizing).
+    bal_year: List[float] = field(default_factory=list)          # outstanding after year k
+    cum_int_year: List[float] = field(default_factory=list)      # cumulative interest thru year k
+    cum_prin_year: List[float] = field(default_factory=list)     # cumulative principal thru year k
+    annual_pay: List[float] = field(default_factory=list)        # cash paid to bank in year k
 
 
 def compute_loan_figures(inp: FinancingInput) -> LoanFigures:
@@ -90,10 +104,51 @@ def compute_loan_figures(inp: FinancingInput) -> LoanFigures:
     down_payment_usd = net_premium_paid_usd - loan_usd
     down_payment_pct = down_payment_usd / inp.total_premium_usd if inp.total_premium_usd else 0.0
 
-    total_interest_usd = loan_usd * inp.flat_rate_annual * inp.loan_term_years
-    total_repayment_usd = loan_usd + total_interest_usd
-
+    rate = inp.flat_rate_annual
+    term_years = inp.loan_term_years
     months = inp.loan_term_months
+
+    if inp.loan_structure == "balloon":
+        # Partial + balloon: pay capital_amort_pct × loan of principal each year on a
+        # reducing balance; the final year settles whatever remains (the balloon).
+        annual_amort = inp.capital_amort_pct * loan_usd
+        bal_year = [loan_usd]
+        cum_int_year = [0.0]
+        cum_prin_year = [0.0]
+        annual_pay = [0.0]
+        for k in range(1, term_years + 1):
+            b_start = bal_year[k - 1]
+            interest_k = b_start * rate  # reducing-balance interest on opening balance
+            principal_k = min(annual_amort, b_start) if k < term_years else b_start
+            bal_year.append(b_start - principal_k)
+            cum_int_year.append(cum_int_year[k - 1] + interest_k)
+            cum_prin_year.append(cum_prin_year[k - 1] + principal_k)
+            annual_pay.append(interest_k + principal_k)
+        total_interest_usd = cum_int_year[term_years] if term_years >= 1 else 0.0
+        balloon_usd = bal_year[term_years - 1] if term_years >= 1 else 0.0
+        return LoanFigures(
+            net_premium_paid_usd=net_premium_paid_usd,
+            down_payment_usd=down_payment_usd,
+            down_payment_pct=down_payment_pct,
+            loan_usd=loan_usd,
+            total_interest_usd=total_interest_usd,
+            total_repayment_usd=loan_usd + total_interest_usd,
+            monthly_installment_usd=0.0,
+            monthly_principal_usd=0.0,
+            monthly_interest_usd=0.0,
+            loan_term_months=months,
+            loan_structure="balloon",
+            capital_amort_pct=inp.capital_amort_pct,
+            annual_amort_usd=annual_amort,
+            balloon_usd=balloon_usd,
+            bal_year=bal_year,
+            cum_int_year=cum_int_year,
+            cum_prin_year=cum_prin_year,
+            annual_pay=annual_pay,
+        )
+
+    total_interest_usd = loan_usd * rate * term_years
+    total_repayment_usd = loan_usd + total_interest_usd
     return LoanFigures(
         net_premium_paid_usd=net_premium_paid_usd,
         down_payment_usd=down_payment_usd,
@@ -105,11 +160,17 @@ def compute_loan_figures(inp: FinancingInput) -> LoanFigures:
         monthly_principal_usd=loan_usd / months,
         monthly_interest_usd=total_interest_usd / months,
         loan_term_months=months,
+        loan_structure="amortizing",
+        capital_amort_pct=inp.capital_amort_pct,
     )
 
 
 def outstanding_principal(loan: LoanFigures, month: int) -> float:
     """Remaining loan principal after `month` monthly payments (>= 0)."""
+    if loan.loan_structure == "balloon":
+        term_years = loan.loan_term_months // 12
+        k_eff = min(month // 12, term_years)
+        return loan.bal_year[k_eff]
     paid_months = min(month, loan.loan_term_months)
     bal = loan.loan_usd - loan.monthly_principal_usd * paid_months
     return max(bal, 0.0)
@@ -117,6 +178,10 @@ def outstanding_principal(loan: LoanFigures, month: int) -> float:
 
 def installments_paid(loan: LoanFigures, month: int) -> float:
     """Total installment cash paid out by `month` (loan stops at term end)."""
+    if loan.loan_structure == "balloon":
+        term_years = loan.loan_term_months // 12
+        k_eff = min(month // 12, term_years)
+        return loan.cum_int_year[k_eff] + loan.cum_prin_year[k_eff]
     return loan.monthly_installment_usd * min(month, loan.loan_term_months)
 
 

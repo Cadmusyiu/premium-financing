@@ -15,8 +15,10 @@ class CalculateRequest(BaseModel):
     loan_ltv_pct: float = Field(0.90, gt=0, le=1, description="Max loan as fraction of day-1 cash value")
     day1_cash_value_usd: float = Field(830_000, ge=0, description="Guaranteed day-1 cash value (loan collateral)")
     loan_term_years: int = Field(10, ge=1, le=30)
-    flat_rate_annual: float = Field(0.035, ge=0, description="Loan flat rate, e.g. 0.035")
+    flat_rate_annual: float = Field(0.035, ge=0, description="Loan rate (flat, or reducing-balance in balloon mode)")
     premium_discount_pct: float = Field(0.0, ge=0, lt=1, description="Discount on premium, e.g. 0.05")
+    loan_structure: str = Field("amortizing", description='"amortizing" | "balloon"')
+    capital_amort_pct: float = Field(0.05, ge=0, le=1, description="Balloon mode: yearly principal as fraction of loan")
     cash_value_by_year: List[float] = Field(
         default_factory=lambda: list(LEGEND_POWER_SUPREME_TOTAL),
         description="Policy total cash value at end of each policy year (year 1..N)",
@@ -32,6 +34,13 @@ class CalculateRequest(BaseModel):
             raise ValueError("cash_value_by_year values must be non-negative")
         return v
 
+    @field_validator("loan_structure")
+    @classmethod
+    def _valid_structure(cls, v: str) -> str:
+        if v not in ("amortizing", "balloon"):
+            raise ValueError('loan_structure must be "amortizing" or "balloon"')
+        return v
+
     def to_engine_input(self) -> FinancingInput:
         return FinancingInput(
             total_premium_usd=self.total_premium_usd,
@@ -40,6 +49,8 @@ class CalculateRequest(BaseModel):
             loan_term_years=self.loan_term_years,
             flat_rate_annual=self.flat_rate_annual,
             premium_discount_pct=self.premium_discount_pct,
+            loan_structure=self.loan_structure,
+            capital_amort_pct=self.capital_amort_pct,
             cash_value_by_year=self.cash_value_by_year,
         )
 
@@ -71,6 +82,10 @@ class SummaryOut(BaseModel):
     day1_cash_value_usd: float
     loan_term_years: int
     flat_rate_annual: float
+    loan_structure: str
+    capital_amort_pct: float
+    annual_amort_usd: float
+    balloon_usd: float
     total_interest_usd: float
     total_repayment_usd: float
     monthly_installment_usd: float

@@ -194,6 +194,59 @@ def test_high_ltv_warns():
     assert any("LTV" in w for w in ill.summary.warnings)
 
 
+def test_balloon_schedule_and_totals():
+    # loan 747,000, 3.5%, 10y term, 5%/yr amortization on a reducing balance.
+    inp = FinancingInput(
+        total_premium_usd=1_000_000, loan_ltv_pct=0.90, day1_cash_value_usd=830_000,
+        loan_term_years=10, flat_rate_annual=0.035, loan_structure="balloon",
+        capital_amort_pct=0.05, cash_value_by_year=list(LEGEND_POWER_SUPREME_TOTAL),
+    )
+    loan = compute_loan_figures(inp)
+    assert loan.loan_usd == pytest.approx(747_000)
+    assert loan.annual_amort_usd == pytest.approx(37_350)          # 5% × 747,000
+    assert loan.balloon_usd == pytest.approx(410_850)              # 747,000 − 9×37,350
+    # reducing-balance interest = rate × Σ opening balances (years 1..10)
+    assert loan.total_interest_usd == pytest.approx(202_623.75)
+    assert outstanding_principal(loan, 12) == pytest.approx(709_650)   # after year 1
+    assert outstanding_principal(loan, 60) == pytest.approx(560_250)   # after year 5
+    assert outstanding_principal(loan, 120) == pytest.approx(0.0)      # balloon settled
+    assert outstanding_principal(loan, 240) == pytest.approx(0.0)      # past term
+
+
+def test_balloon_exit_year_before_and_after_term():
+    inp = FinancingInput(
+        total_premium_usd=1_000_000, loan_structure="balloon", capital_amort_pct=0.05,
+    )
+    ill = build_illustration(inp, exit_year=20)
+    rows = ill.exit_analysis
+    # Exit Y5 (loan still running): outstanding netted at surrender, no double-count.
+    r5 = rows[5]
+    assert r5.loan_balance_usd == pytest.approx(560_250)
+    # principal paid from pocket (5×37,350) + netted balance == full loan
+    assert 5 * 37_350 + r5.loan_balance_usd == pytest.approx(747_000)
+    # Exit Y10 (== term): balloon settled, nothing outstanding.
+    r10 = rows[10]
+    assert r10.loan_balance_usd == pytest.approx(0.0)
+    assert r10.net_profit_usd == pytest.approx(1_494_820 - 253_000 - (202_623.75 + 747_000))
+    # Exit Y20 (> term): loan long gone; proceeds are the full policy value.
+    r20 = rows[20]
+    assert r20.loan_balance_usd == pytest.approx(0.0)
+    assert r20.net_profit_usd == pytest.approx(2_505_520 - 253_000 - (202_623.75 + 747_000))
+    assert r20.client_irr_pct is not None and r20.client_irr_pct > 0
+
+
+def test_balloon_cheaper_interest_than_flat():
+    base = FinancingInput(total_premium_usd=1_000_000)  # amortizing default
+    balloon = FinancingInput(total_premium_usd=1_000_000, loan_structure="balloon",
+                             capital_amort_pct=0.05)
+    a = build_illustration(base, exit_year=10).summary
+    b = build_illustration(balloon, exit_year=10).summary
+    # reducing-balance interest is below flat-rate interest on the same loan/term
+    assert b.total_interest_usd < a.total_interest_usd
+    assert b.monthly_installment_usd == pytest.approx(0.0)
+    assert b.balloon_usd == pytest.approx(410_850)
+
+
 def test_discount_can_zero_out_down_payment():
     # If the loan already covers the whole discounted premium, down payment is 0.
     inp = FinancingInput(total_premium_usd=1_000_000, loan_ltv_pct=0.90,
