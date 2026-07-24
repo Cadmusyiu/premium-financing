@@ -1,0 +1,203 @@
+"""Unit + integration tests for the premium financing engine (USD model)."""
+
+from __future__ import annotations
+
+import pytest
+
+from amortization import build_exit_analysis, build_illustration
+from calculations import (
+    LEGEND_POWER_SUPREME_TOTAL,
+    FinancingInput,
+    compute_loan_figures,
+    insurance_irr,
+    irr,
+    outstanding_principal,
+)
+
+TOL = 1e-6
+
+SAMPLE = FinancingInput(
+    total_premium_usd=1_000_000,
+    loan_ltv_pct=0.90,
+    day1_cash_value_usd=830_000,
+    loan_term_years=10,
+    flat_rate_annual=0.035,
+    cash_value_by_year=list(LEGEND_POWER_SUPREME_TOTAL),
+)
+
+
+# --------------------------------------------------------------------------- #
+# Loan figures — loan = 90% of the 830k day-1 cash value = 747k
+# --------------------------------------------------------------------------- #
+def test_loan_figures():
+    loan = compute_loan_figures(SAMPLE)
+    assert loan.net_premium_paid_usd == pytest.approx(1_000_000)  # no discount
+    assert loan.loan_usd == pytest.approx(747_000)                # 0.90 × 830,000
+    assert loan.down_payment_usd == pytest.approx(253_000)        # 1,000,000 − 747,000
+    assert loan.down_payment_pct == pytest.approx(0.253)
+    assert loan.total_interest_usd == pytest.approx(261_450)      # 747,000 × 3.5% × 10
+    assert loan.total_repayment_usd == pytest.approx(1_008_450)
+    assert loan.monthly_installment_usd == pytest.approx(1_008_450 / 120)
+    assert loan.monthly_principal_usd == pytest.approx(747_000 / 120)
+    assert loan.loan_term_months == 120
+
+
+def test_outstanding_principal():
+    loan = compute_loan_figures(SAMPLE)
+    assert outstanding_principal(loan, 0) == pytest.approx(747_000)
+    assert outstanding_principal(loan, 12) == pytest.approx(747_000 - (747_000 / 120) * 12)
+    assert outstanding_principal(loan, 120) == pytest.approx(0.0, abs=1e-6)
+    assert outstanding_principal(loan, 240) == pytest.approx(0.0)  # past term -> 0
+
+
+# --------------------------------------------------------------------------- #
+# Insurance standalone IRR from the cash value table
+# --------------------------------------------------------------------------- #
+def test_insurance_irr_matches_table():
+    # Year 1 is a loss; Year 20 ~ 4.7% p.a. (150.6% cumulative).
+    assert insurance_irr(1_000_000, 833_000, 1) == pytest.approx(-0.167, abs=1e-3)
+    assert insurance_irr(1_000_000, 2_505_520, 20) == pytest.approx(0.04699, abs=1e-4)
+
+
+# --------------------------------------------------------------------------- #
+# Exit-year analysis (leveraged)
+# --------------------------------------------------------------------------- #
+def test_year_zero_baseline():
+    # Row 0 is inception: value == net premium paid, no return, no installments.
+    ill = build_illustration(SAMPLE)
+    r0 = ill.exit_analysis[0]
+    assert r0.year == 0
+    assert r0.policy_value_usd == pytest.approx(1_000_000)
+    assert r0.loan_balance_usd == pytest.approx(747_000)
+    assert r0.net_equity_usd == pytest.approx(253_000)  # == down payment at inception
+    assert r0.cumulative_installments_usd == pytest.approx(0.0)
+    assert r0.net_profit_usd == pytest.approx(0.0)
+    assert r0.insurance_irr_pct is None
+    assert r0.client_irr_pct is None
+
+
+def test_exit_year_20():
+    ill = build_illustration(SAMPLE, exit_year=20)
+    r = ill.exit_analysis[20]  # rows indexed by policy year (row 0 == year 0)
+    assert r.year == 20
+    assert r.policy_value_usd == pytest.approx(2_505_520)
+    assert r.loan_balance_usd == pytest.approx(0.0, abs=1e-6)
+    assert r.cumulative_installments_usd == pytest.approx(1_008_450)
+    assert r.surrender_proceeds_usd == pytest.approx(2_505_520)
+    # net profit = proceeds - down payment - installments paid
+    assert r.net_profit_usd == pytest.approx(2_505_520 - 253_000 - 1_008_450)  # 1,244,070
+    # leveraged ROI = total cash value / down payment (gross multiple)
+    assert r.client_roi_pct == pytest.approx((2_505_520 / 253_000) * 100.0)     # 990.32%
+    assert r.client_irr_pct is not None and r.client_irr_pct > 0
+
+
+def test_exit_before_loan_paid_repays_balance():
+    # Exit at year 5: loan (10y) not fully amortized -> balance repaid at surrender.
+    loan = compute_loan_figures(SAMPLE)
+    rows = build_exit_analysis(SAMPLE, loan)
+    r = rows[5]  # year 5 (row index == policy year)
+    assert r.year == 5
+    expected_balance = outstanding_principal(loan, 60)
+    assert r.loan_balance_usd == pytest.approx(expected_balance)
+    assert r.surrender_proceeds_usd == pytest.approx(1_171_650 - expected_balance)
+    assert r.cumulative_installments_usd == pytest.approx(loan.monthly_installment_usd * 60)
+
+
+def test_break_even_year_detected():
+    ill = build_illustration(SAMPLE)
+    be = ill.summary.break_even_year
+    assert be is not None and 1 <= be <= 20
+    # profit is negative before break-even and non-negative at/after it
+    rows = ill.exit_analysis  # indexed by policy year
+    assert rows[be].net_profit_usd >= 0
+    if be > 1:
+        assert rows[be - 1].net_profit_usd < 0
+
+
+def test_default_summary_uses_last_year():
+    ill = build_illustration(SAMPLE)
+    assert ill.summary.exit_year == 20
+    assert ill.summary.currency == "USD"
+    assert ill.summary.policy_value_usd == pytest.approx(2_505_520)
+
+
+# --------------------------------------------------------------------------- #
+# IRR solver sanity
+# --------------------------------------------------------------------------- #
+def test_irr_solver_basic():
+    # -100 now, +110 next period -> 10%
+    assert irr([-100, 110]) == pytest.approx(0.10, abs=1e-4)
+    # outflows early, larger inflow at the end -> a real root exists
+    assert irr([-100, -10, 125]) is not None
+
+
+def test_irr_none_when_no_sign_change():
+    assert irr([-100, -50, -20]) is None  # never any inflow
+
+
+# --------------------------------------------------------------------------- #
+# Edge cases
+# --------------------------------------------------------------------------- #
+def test_zero_flat_rate():
+    inp = FinancingInput(total_premium_usd=1_000_000, flat_rate_annual=0.0,
+                         loan_term_years=10)
+    ill = build_illustration(inp)
+    assert ill.loan.total_interest_usd == pytest.approx(0)
+    assert ill.loan.monthly_installment_usd == pytest.approx(747_000 / 120)
+    assert any("interest-free" in w.lower() for w in ill.summary.warnings)
+
+
+def test_custom_cash_value_table_length():
+    inp = FinancingInput(total_premium_usd=100_000, loan_term_years=5,
+                         day1_cash_value_usd=90_000,
+                         cash_value_by_year=[90_000, 105_000, 120_000])
+    ill = build_illustration(inp)
+    assert len(ill.exit_analysis) == 4  # year 0 + 3 policy years
+    assert ill.summary.exit_year == 3  # default = last available year
+    assert ill.loan.loan_usd == pytest.approx(81_000)  # 0.90 × 90,000
+
+
+def test_premium_discount_boosts_returns():
+    base = build_illustration(SAMPLE, exit_year=20).summary
+    disc = build_illustration(
+        FinancingInput(
+            total_premium_usd=1_000_000, loan_ltv_pct=0.90, day1_cash_value_usd=830_000,
+            loan_term_years=10, flat_rate_annual=0.035, premium_discount_pct=0.05,
+            cash_value_by_year=list(LEGEND_POWER_SUPREME_TOTAL),
+        ),
+        exit_year=20,
+    ).summary
+    # 5% discount comes entirely out of the down payment; loan stays at 90% × day-1 CV.
+    assert disc.net_premium_paid_usd == pytest.approx(950_000)
+    assert disc.loan_usd == pytest.approx(747_000)      # 0.90 × 830,000, unchanged
+    assert disc.down_payment_usd == pytest.approx(203_000)  # 950,000 − 747,000
+    # cheaper cost basis -> higher net profit and higher IRR than no discount
+    assert disc.net_profit_usd > base.net_profit_usd
+    assert disc.client_irr_pct > base.client_irr_pct
+    assert disc.insurance_irr_pct > base.insurance_irr_pct
+
+
+def test_leveraged_roi_is_cash_value_over_down_payment():
+    ill = build_illustration(SAMPLE, exit_year=20)
+    r = ill.exit_analysis[20]
+    assert r.client_roi_pct == pytest.approx(
+        (r.policy_value_usd / ill.summary.down_payment_usd) * 100.0
+    )
+
+
+def test_high_ltv_warns():
+    inp = FinancingInput(total_premium_usd=1_000_000, loan_ltv_pct=0.95,
+                         day1_cash_value_usd=830_000)
+    ill = build_illustration(inp)
+    assert any("LTV" in w for w in ill.summary.warnings)
+
+
+def test_discount_can_zero_out_down_payment():
+    # If the loan already covers the whole discounted premium, down payment is 0.
+    inp = FinancingInput(total_premium_usd=1_000_000, loan_ltv_pct=0.90,
+                         day1_cash_value_usd=1_060_000, premium_discount_pct=0.05)
+    # loan = min(0.9 × 1,060,000 = 954,000, net premium 950,000) = 950,000
+    ill = build_illustration(inp)
+    assert ill.loan.loan_usd == pytest.approx(950_000)
+    assert ill.loan.down_payment_usd == pytest.approx(0.0)
+    assert any("no client equity" in w for w in ill.summary.warnings)
