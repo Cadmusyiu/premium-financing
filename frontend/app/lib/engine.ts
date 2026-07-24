@@ -150,6 +150,16 @@ export function buildIllustration(inp: FinancingInput): Illustration {
       }
     }
 
+    // Annualized return (CAGR): geometric per-annum rate that grows the total
+    // invested capital into the surrender proceeds. Unlike the money-weighted
+    // IRR it assumes the capital is deployed up front, so it reads lower when
+    // installments are paid gradually — a complementary, simpler "% per year".
+    let clientAnnualized: number | null = null;
+    if (year >= 1 && totalInvested > 0) {
+      const growthMultiple = surrenderProceeds / totalInvested;
+      if (growthMultiple > 0) clientAnnualized = (growthMultiple ** (1 / year) - 1) * 100;
+    }
+
     rows.push({
       year,
       policy_value_usd: policyValue,
@@ -164,6 +174,7 @@ export function buildIllustration(inp: FinancingInput): Illustration {
       client_irr_pct: pctOrNull(clientIrr),
       // Leveraged ROI = growth on capital = net profit / total cash invested
       client_roi_pct: totalInvested > 0 ? (netProfit / totalInvested) * 100 : 0,
+      client_annualized_pct: clientAnnualized,
     });
   });
 
@@ -212,6 +223,7 @@ export function buildIllustration(inp: FinancingInput): Illustration {
     net_profit_usd: r.net_profit_usd,
     client_irr_pct: r.client_irr_pct,
     client_roi_pct: r.client_roi_pct,
+    client_annualized_pct: r.client_annualized_pct,
     break_even_year: breakEven,
     warnings,
   };

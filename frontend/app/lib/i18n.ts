@@ -48,7 +48,7 @@ const en: Dict = {
   client_irr_exit: "Client IRR · exit Y{n}",
   annualized_mw: "annualized return (money-weighted)",
   net_profit: "Net Profit",
-  roi_invested: "ROI {roi} · invested {inv}",
+  roi_invested: "ROI {roi} · {ann} p.a. · invested {inv}",
   ins_irr_unlev: "Insurance IRR (unleveraged)",
   policy_return_nofin: "policy return without financing",
   breakeven_year: "Break-even Year",
@@ -90,6 +90,7 @@ const en: Dict = {
   th_net_profit: "Net Profit",
   th_client_irr: "Client IRR",
   th_roi: "ROI",
+  th_annualized: "Ann. Return",
 
   // charts
   chart_value_title: "Policy Value vs Total Cash Outlay (USD)",
@@ -157,7 +158,7 @@ const zh: Dict = {
   client_irr_exit: "客户 IRR · 第 {n} 年退出",
   annualized_mw: "年化收益（资金加权）",
   net_profit: "净利润",
-  roi_invested: "回报率 {roi} · 投入 {inv}",
+  roi_invested: "回报率 {roi} · {ann} 年化 · 投入 {inv}",
   ins_irr_unlev: "保险 IRR（无杠杆）",
   policy_return_nofin: "不含融资的保单收益",
   breakeven_year: "回本年度",
@@ -197,6 +198,7 @@ const zh: Dict = {
   th_net_profit: "净利润",
   th_client_irr: "客户IRR",
   th_roi: "回报率",
+  th_annualized: "年化回报",
 
   chart_value_title: "保单价值 vs 累计现金投入 (USD)",
   chart_irr_title: "客户（杠杆）IRR vs 保险 IRR",

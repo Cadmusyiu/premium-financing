@@ -70,7 +70,11 @@ export default function SummaryCards({ s }: { s: Summary }) {
           label={t("net_profit")}
           value={usd(s.net_profit_usd)}
           valueClass={signColor(s.net_profit_usd)}
-          sub={t("roi_invested", { roi: pct(s.client_roi_pct), inv: usd(s.total_invested_usd) })}
+          sub={t("roi_invested", {
+            roi: pct(s.client_roi_pct),
+            ann: pct(s.client_annualized_pct),
+            inv: usd(s.total_invested_usd),
+          })}
         />
         <Card
           label={t("ins_irr_unlev")}

@@ -29,6 +29,7 @@ export interface ExitYearRow {
   net_profit_usd: number;
   client_irr_pct: number | null;
   client_roi_pct: number;
+  client_annualized_pct: number | null; // CAGR of the total return on invested capital
 }
 
 export interface Summary {
@@ -57,6 +58,7 @@ export interface Summary {
   net_profit_usd: number;
   client_irr_pct: number | null;
   client_roi_pct: number;
+  client_annualized_pct: number | null; // CAGR of the total return on invested capital
   break_even_year: number | null;
   warnings: string[];
 }

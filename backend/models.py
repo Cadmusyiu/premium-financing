@@ -68,6 +68,7 @@ class ExitYearRowOut(BaseModel):
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
+    client_annualized_pct: Optional[float]
 
 
 class SummaryOut(BaseModel):
@@ -96,6 +97,7 @@ class SummaryOut(BaseModel):
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
+    client_annualized_pct: Optional[float]
     break_even_year: Optional[int]
     warnings: List[str]
 

@@ -24,6 +24,7 @@ export default function ExitAnalysisTable({
     t("th_net_profit"),
     t("th_client_irr"),
     t("th_roi"),
+    t("th_annualized"),
   ];
   return (
     <div className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
@@ -83,6 +84,9 @@ export default function ExitAnalysisTable({
                   </td>
                   <td className={`px-3 py-1.5 tabular-nums ${signColor(r.client_roi_pct)}`}>
                     {pct(r.client_roi_pct)}
+                  </td>
+                  <td className={`px-3 py-1.5 tabular-nums font-medium ${signColor(r.client_annualized_pct)}`}>
+                    {pct(r.client_annualized_pct)}
                   </td>
                 </tr>
               );

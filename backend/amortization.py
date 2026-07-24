@@ -43,6 +43,7 @@ class ExitYearRow:
     net_profit_usd: float          # proceeds - down payment - installments paid
     client_irr_pct: Optional[float]
     client_roi_pct: float          # net profit / total invested (growth on capital)
+    client_annualized_pct: Optional[float]  # CAGR of the total return on invested capital
 
 
 @dataclass
@@ -73,6 +74,7 @@ class SummaryMetrics:
     net_profit_usd: float
     client_irr_pct: Optional[float]
     client_roi_pct: float
+    client_annualized_pct: Optional[float]
     break_even_year: Optional[int]
     warnings: List[str] = field(default_factory=list)
 
@@ -132,6 +134,15 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
         total_invested = loan.down_payment_usd + cum_installments
         net_profit = surrender_proceeds - total_invested
 
+        # Annualized return (CAGR): per-annum rate that compounds the total invested
+        # capital into the surrender proceeds. Complements the money-weighted IRR
+        # (which weights installment timing); reads lower for staged installments.
+        client_annualized = None
+        if year >= 1 and total_invested > 0:
+            growth_multiple = surrender_proceeds / total_invested
+            if growth_multiple > 0:
+                client_annualized = (growth_multiple ** (1.0 / year) - 1.0) * 100.0
+
         if year == 0:
             ins_irr = None
             client_irr = None
@@ -161,6 +172,7 @@ def build_exit_analysis(inp: FinancingInput, loan: LoanFigures) -> List[ExitYear
                 client_roi_pct=(net_profit / total_invested) * 100.0
                 if total_invested > 0
                 else 0.0,
+                client_annualized_pct=client_annualized,
             )
         )
     return rows
@@ -228,6 +240,7 @@ def build_summary(inp: FinancingInput, loan: LoanFigures,
         net_profit_usd=r.net_profit_usd,
         client_irr_pct=r.client_irr_pct,
         client_roi_pct=r.client_roi_pct,
+        client_annualized_pct=r.client_annualized_pct,
         break_even_year=break_even,
         warnings=warnings,
     )

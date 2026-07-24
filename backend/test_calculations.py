@@ -187,6 +187,21 @@ def test_leveraged_roi_is_growth_on_total_invested():
     )
 
 
+def test_annualized_return_is_cagr_and_below_irr():
+    ill = build_illustration(SAMPLE, exit_year=20)
+    r = ill.exit_analysis[20]
+    # CAGR that grows total invested into the surrender proceeds
+    expected = ((r.surrender_proceeds_usd / r.total_invested_usd) ** (1.0 / 20) - 1.0) * 100.0
+    assert r.client_annualized_pct == pytest.approx(expected)
+    assert r.client_annualized_pct == pytest.approx(3.49, abs=1e-2)
+    # money-weighted IRR sits above the lump-sum CAGR (installments paid gradually)
+    assert r.client_irr_pct > r.client_annualized_pct
+    # year-0 baseline has no annualized figure
+    assert ill.exit_analysis[0].client_annualized_pct is None
+    # summary carries the selected exit year's figure
+    assert ill.summary.client_annualized_pct == pytest.approx(expected)
+
+
 def test_high_ltv_warns():
     inp = FinancingInput(total_premium_usd=1_000_000, loan_ltv_pct=0.95,
                          day1_cash_value_usd=830_000)
