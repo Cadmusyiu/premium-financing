@@ -32,6 +32,14 @@ LEGEND_POWER_SUPREME_TOTAL = [
     1_569_500, 1_648_400, 1_730_850, 1_817_360, 1_907_940,
     2_009_570, 2_120_250, 2_238_970, 2_367_730, 2_505_520,
 ]
+# Guaranteed portion of the surrender value per policy year (Legend Power Supreme
+# illustration, 24 Nov 2025). Non-guaranteed = total − guaranteed.
+LEGEND_POWER_SUPREME_GUARANTEED = [
+    830_000, 861_010, 874_030, 887_240, 900_650,
+    914_270, 928_090, 942_120, 956_360, 970_820,
+    985_500, 1_000_400, 1_002_850, 1_005_360, 1_007_940,
+    1_010_570, 1_013_250, 1_015_970, 1_018_730, 1_021_520,
+]
 LEGEND_POWER_SUPREME_PREMIUM = 1_000_000
 # Guaranteed day-1 cash value — the bank's loan collateral basis (Year 1 guaranteed,
 # which is below the Year 1 total of 833,000 because non-guaranteed is excluded).

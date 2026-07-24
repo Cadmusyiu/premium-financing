@@ -6,7 +6,7 @@ import SummaryCards from "./components/SummaryCards";
 import ExitAnalysisTable from "./components/AmortizationTable";
 import ReturnCharts from "./components/CashFlowChart";
 import ComparisonView from "./components/ComparisonView";
-import { buildIllustration, LEGEND_POWER_SUPREME_TOTAL } from "./lib/engine";
+import { buildIllustration, LEGEND_POWER_SUPREME_TOTAL, LEGEND_POWER_SUPREME_GUARANTEED } from "./lib/engine";
 import { FinancingInput } from "./lib/types";
 import { LangProvider, useLang, Lang } from "./lib/i18n";
 
@@ -20,8 +20,8 @@ const DEFAULT_INPUT: FinancingInput = {
   loan_structure: "amortizing",
   capital_amort_pct: 0.05,
   cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL],
-  // Placeholder = total table (non-guaranteed reads 0) until real guaranteed figures are entered.
-  guaranteed_cash_value_by_year: [...LEGEND_POWER_SUPREME_TOTAL],
+  // Real Legend Power Supreme guaranteed figures (illustration 24 Nov 2025).
+  guaranteed_cash_value_by_year: [...LEGEND_POWER_SUPREME_GUARANTEED],
   exit_year: 20,
 };
 

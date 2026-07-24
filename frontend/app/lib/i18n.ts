@@ -43,6 +43,7 @@ const en: Dict = {
   guaranteed_table_hint:
     "Guaranteed surrender value per policy year (year 1 first). Non-guaranteed = total − guaranteed. Leave equal to the total table until you have the guaranteed figures.",
   reset_guaranteed: "Reset to total table",
+  reset_guaranteed_legend: "Reset to Legend guaranteed",
 
   // exit selector
   exit_at: "Surrender / exit at end of year",
@@ -174,6 +175,7 @@ const zh: Dict = {
   guaranteed_table_hint:
     "每个保单年度的保证退保价值（第 1 年在前）。非保证 = 总额 − 保证。在取得保证数据前可保持与总表相同。",
   reset_guaranteed: "重设为总表",
+  reset_guaranteed_legend: "重设为 Legend 保证",
 
   exit_at: "于年末退保／退出",
   year_n: "第 {n} 年",

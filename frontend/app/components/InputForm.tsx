@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LEGEND_POWER_SUPREME_TOTAL } from "../lib/engine";
+import { LEGEND_POWER_SUPREME_TOTAL, LEGEND_POWER_SUPREME_GUARANTEED } from "../lib/engine";
 import { FinancingInput } from "../lib/types";
 import { useLang } from "../lib/i18n";
 
@@ -200,13 +200,22 @@ export default function InputForm({ value, onChange }: Props) {
           value={guaranteedText}
           onChange={(e) => parseGuaranteed(e.target.value)}
         />
-        <button
-          type="button"
-          className="mt-2 rounded-md bg-navy-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-navy-800"
-          onClick={() => onChange({ guaranteed_cash_value_by_year: [...value.cash_value_by_year] })}
-        >
-          {t("reset_guaranteed")}
-        </button>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="rounded-md bg-navy-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-navy-800"
+            onClick={() => onChange({ guaranteed_cash_value_by_year: [...LEGEND_POWER_SUPREME_GUARANTEED] })}
+          >
+            {t("reset_guaranteed_legend")}
+          </button>
+          <button
+            type="button"
+            className="rounded-md bg-navy-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-navy-800"
+            onClick={() => onChange({ guaranteed_cash_value_by_year: [...value.cash_value_by_year] })}
+          >
+            {t("reset_guaranteed")}
+          </button>
+        </div>
       </details>
     </div>
   );
