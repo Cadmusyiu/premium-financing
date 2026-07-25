@@ -15,6 +15,7 @@ const en: Dict = {
   tab_compare: "Compare",
   footer:
     "Surrender value per illustration · figures for illustration only, not a lending offer or guaranteed return.",
+  footer_powered: "Powered by",
 
   // inputs
   inputs_title: "Scenario Inputs",
@@ -148,6 +149,7 @@ const zh: Dict = {
   tab_compare: "方案比较",
   footer:
     "退保价值以计划书为准 · 数字仅供演示，并非贷款要约或保证收益。",
+  footer_powered: "技术提供",
 
   inputs_title: "方案参数",
   total_premium: "总保费 (USD)",
