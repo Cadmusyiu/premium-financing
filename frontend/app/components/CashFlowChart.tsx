@@ -69,7 +69,7 @@ export default function ReturnCharts({ rows }: { rows: ExitYearRow[] }) {
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <ReferenceLine y={0} stroke="#94a3b8" />
-            <Line type="monotone" dataKey="client" name={t("legend_client_irr")} stroke="#1b3a68" strokeWidth={2} dot={false} connectNulls />
+            <Line type="monotone" dataKey="client" name={t("legend_client_irr")} stroke="#8c1c45" strokeWidth={2} dot={false} connectNulls />
             <Line type="monotone" dataKey="insurance" name={t("legend_ins_irr")} stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls />
           </LineChart>
         </ResponsiveContainer>

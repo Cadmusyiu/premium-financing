@@ -4,10 +4,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Warm wine/burgundy primary — the insurance dashboard's brand colour.
+        // Kept under the `navy` key so all existing navy-* classes repaint globally.
         navy: {
-          900: "#0b1e3a",
-          800: "#122a4f",
-          700: "#1b3a68",
+          900: "#4a0f1c",
+          800: "#6d1530",
+          700: "#8c1c45",
         },
         positive: "#0f9d58",
         negative: "#d93025",
